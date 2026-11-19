@@ -16,21 +16,22 @@
 
 static SDL_Window *window = NULL;
 static SDL_Renderer *renderer = NULL;
-static int WIDTH = 160;
-static int HEIGHT = 144;
+static int WIDTH = 64;
+static int HEIGHT = 32;
 
 // This function is equivalent to the init() function in Go
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[]) {
-  SDL_SetAppMetadata("Go Yohan Go!", "1.0-SNAPSHOT",
-                     "com.nicholasgarcia.goyohango.renderer-clear");
+  SDL_SetAppMetadata("Baby", "1.0-SNAPSHOT", "me.nktg.baby");
 
-  if (!SDL_Init(SDL_INIT_VIDEO)) {
+  bool ok = SDL_Init(SDL_INIT_VIDEO);
+  if (!ok) {
     SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
     return SDL_APP_FAILURE;
   }
 
-  if (!SDL_CreateWindowAndRenderer("Go Yohan Go!", 160, 144,
-                                   SDL_WINDOW_RESIZABLE, &window, &renderer)) {
+  ok = SDL_CreateWindowAndRenderer("Go Yohan Go!", WIDTH, HEIGHT,
+                                   SDL_WINDOW_RESIZABLE, &window, &renderer);
+  if (!ok) {
     SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
     return SDL_APP_FAILURE;
   }

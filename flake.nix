@@ -20,7 +20,7 @@
         ];
 
         shellHook = ''
-          echo "Welcome to the Go Yohan Go development environment!"
+          echo "Welcome to the development environment of the Baby CHIP-8 interpretter!"
         '';
       };
     });

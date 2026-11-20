@@ -1,4 +1,7 @@
+#include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <sys/types.h>
 #define SDL_MAIN_USE_CALLBACKS 1
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_error.h>
@@ -22,6 +25,14 @@ static const int WIDTH = 64;
 
 static const int FRAMERATE = 60;
 static const float DELTA_TIME = 1.0f / FRAMERATE;
+
+typedef uint16_t Instruction;
+
+/*
+ * Reference: https://tobiasvl.github.io/blog/write-a-chip-8-emulator/
+ */
+static const int CLOCK_RATE = 700; // Hz
+static const float CLOCK_PERIOD = 1.0f / CLOCK_RATE;
 
 // This function is equivalent to the init() function in Go
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[]) {
@@ -107,7 +118,7 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
   // Display the new rendering
   SDL_RenderPresent(renderer);
 
-  SDL_Delay(DELTA_TIME * 1000);
+  SDL_Delay(CLOCK_PERIOD * 1000);
 
   return SDL_APP_CONTINUE;
 }

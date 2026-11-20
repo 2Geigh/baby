@@ -1,3 +1,4 @@
+#include <stdio.h>
 #define SDL_MAIN_USE_CALLBACKS 1
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_error.h>
@@ -14,10 +15,13 @@
 
 #define SDL_FLAGS SDL_INIT_VIDEO
 
-static SDL_Window *window = NULL;
 static SDL_Renderer *renderer = NULL;
-static int WIDTH = 64;
-static int HEIGHT = 32;
+static SDL_Window *window = NULL;
+static const int HEIGHT = 32;
+static const int WIDTH = 64;
+
+static const int FRAMERATE = 60;
+static const float DELTA_TIME = 1.0f / FRAMERATE;
 
 // This function is equivalent to the init() function in Go
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[]) {
@@ -52,7 +56,40 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event) {
   return SDL_APP_CONTINUE;
 }
 
+bool fetchInstruction(void) {
+  printf("FETCHing instruction from memory at the current program counter\n");
+  return true;
+}
+bool decodeInstruction(void) {
+  printf("DECODEing the instruction to find out what the emulator should do\n");
+  return true;
+}
+bool executeInstruction(void) {
+  printf("EXECUTEing the instruction\n");
+  return true;
+}
+
 SDL_AppResult SDL_AppIterate(void *appstate) {
+  bool ok;
+
+  ok = fetchInstruction();
+  if (!ok) {
+    fprintf(stderr, "fetch instruction failed\n");
+    return SDL_APP_FAILURE;
+  }
+
+  ok = decodeInstruction();
+  if (!ok) {
+    fprintf(stderr, "decode instruction failed\n");
+    return SDL_APP_FAILURE;
+  }
+
+  ok = executeInstruction();
+  if (!ok) {
+    fprintf(stderr, "execute instruction failed\n");
+    return SDL_APP_FAILURE;
+  }
+
   const double now =
       ((double)SDL_GetTicks()) / 1000.0; // Convert from milliseconds to seconds
 
@@ -69,6 +106,8 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
 
   // Display the new rendering
   SDL_RenderPresent(renderer);
+
+  SDL_Delay(DELTA_TIME * 1000);
 
   return SDL_APP_CONTINUE;
 }

@@ -67,8 +67,9 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event) {
   return SDL_APP_CONTINUE;
 }
 
-bool fetchInstruction(void) {
+bool fetchInstruction(int *program_counter) {
   printf("FETCHing instruction from memory at the current program counter\n");
+  (*program_counter) += 2;
   return true;
 }
 bool decodeInstruction(void) {
@@ -80,10 +81,35 @@ bool executeInstruction(void) {
   return true;
 }
 
+uint16_t push(uint16_t *address, uint16_t *stack, size_t *count,
+              size_t capacity) {
+  return *address;
+}
+
+uint16_t pop(uint16_t *address, uint16_t *stack, size_t *count,
+             size_t capacity) {
+  return *address;
+}
+
 SDL_AppResult SDL_AppIterate(void *appstate) {
   bool ok;
 
-  ok = fetchInstruction();
+  static int program_counter = 0;
+  static uint16_t index_register = 0;
+
+  /*
+   * 48 byte initial size comes from the following:
+   * https://en.wikipedia.org/wiki/CHIP-8#The_stack
+   */
+  static uint16_t stack[2];
+
+  static uint8_t audio_timer = 60;
+  static uint8_t delay_timer = 60;
+
+  printf("\n");
+  printf("program counter: %d\n", program_counter);
+
+  ok = fetchInstruction(&program_counter);
   if (!ok) {
     fprintf(stderr, "fetch instruction failed\n");
     return SDL_APP_FAILURE;
@@ -100,6 +126,9 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
     fprintf(stderr, "execute instruction failed\n");
     return SDL_APP_FAILURE;
   }
+
+  printf("audio timer: %d\n", audio_timer);
+  printf("delay timer: %d\n", delay_timer);
 
   const double now =
       ((double)SDL_GetTicks()) / 1000.0; // Convert from milliseconds to seconds
@@ -119,6 +148,18 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
   SDL_RenderPresent(renderer);
 
   SDL_Delay(CLOCK_PERIOD * 1000);
+
+  if (delay_timer <= 0) {
+    delay_timer = 60;
+  } else {
+    delay_timer -= 1;
+  }
+
+  if (audio_timer <= 0) {
+    audio_timer = 60;
+  } else {
+    audio_timer -= 1;
+  }
 
   return SDL_APP_CONTINUE;
 }

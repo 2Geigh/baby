@@ -2,7 +2,10 @@
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_init.h>
+#include <SDL3/SDL_log.h>
 #include <SDL3/SDL_oldnames.h>
+#include <SDL3/SDL_rect.h>
+#include <SDL3/SDL_render.h>
 #include <SDL3/SDL_video.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -144,18 +147,32 @@ int main(void) {
   bool ok = SDL_SetAppMetadata("Baby CHIP-8 Interpretter", "1.0-SNAPSHOT",
                                "me.nktg.baby");
   if (!ok) {
-    fprintf(stderr, "%s", SDL_GetError());
+    SDL_Log("%s", SDL_GetError());
     return SDL_APP_FAILURE;
   }
 
   ok = SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO | SDL_INIT_EVENTS);
   if (!ok) {
-    fprintf(stderr, "%s", SDL_GetError());
+    SDL_Log("%s", SDL_GetError());
     return SDL_APP_FAILURE;
   }
 
-  SDL_Window *window = SDL_CreateWindow("Baby CHIP-8 Interpretter",
-                                        SCREEN_WIDTH * 5, SCREEN_HEIGHT * 5, 0);
+  SDL_Window *window =
+      SDL_CreateWindow("Baby CHIP-8 Interpretter", SCREEN_WIDTH * 15,
+                       SCREEN_HEIGHT * 15, SDL_WINDOW_RESIZABLE);
+  if (window == NULL) {
+    SDL_Log("%s", SDL_GetError());
+    return SDL_APP_FAILURE;
+  }
+
+  SDL_Renderer *renderer = SDL_CreateRenderer(window, NULL);
+  if (renderer == NULL) {
+    SDL_Log("%s", SDL_GetError());
+    return SDL_APP_FAILURE;
+  }
+
+  SDL_SetRenderLogicalPresentation(renderer, SCREEN_WIDTH, SCREEN_HEIGHT,
+                                   SDL_LOGICAL_PRESENTATION_STRETCH);
 
   while (running) {
 
@@ -168,6 +185,9 @@ int main(void) {
       }
     }
 
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 1); // black
+    SDL_RenderClear(renderer);
+
     printf("\nprogram counter: %d\n", cpu.program_counter);
     printf("audio timer: %d\n", cpu.sound_timer);
     printf("delay timer: %d\n", cpu.delay_timer);
@@ -179,6 +199,12 @@ int main(void) {
       fputs("execute instruction failed\n", stderr);
       return 1;
     }
+
+    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 1); // white
+    SDL_FRect pixel = {10, 8, 1, 1};
+    SDL_RenderFillRect(renderer, &pixel);
+
+    SDL_RenderPresent(renderer);
 
     SDL_Delay(CLOCK_PERIOD * 1000);
 

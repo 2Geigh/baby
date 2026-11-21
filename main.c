@@ -141,6 +141,12 @@ uint16_t pop(uint16_t *address, uint16_t *stack, size_t *count,
 }
 
 int main(int argc, char *argv[]) {
+  // The calling of the binary itself is considered the first argument
+  if (argc != 2) {
+    fprintf(stderr, "Usage: %s <file.c8>\n", argv[0]);
+    return 1;
+  }
+
   CPU cpu = {.program_counter = 0, .sound_timer = 60, .delay_timer = 60};
   bool running = true;
 

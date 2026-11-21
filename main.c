@@ -56,7 +56,7 @@ typedef struct {
   uint8_t *stack_pointer;
 } CPU;
 
-typedef uint8_t Instruction[2];
+typedef uint16_t Instruction;
 
 static const int FRAMERATE = 60;
 static const float DELTA_TIME = 1.0f / FRAMERATE;
@@ -186,6 +186,7 @@ int main(int argc, char *argv[]) {
 
   bool running = true;
   while (running) {
+    printf("\n");
 
     // This nested while loop is non-blocking
     SDL_Event event;
@@ -196,35 +197,27 @@ int main(int argc, char *argv[]) {
       }
     }
 
-    Instruction instruction;
-    size_t bytes_read = fread(&instruction, sizeof(uint8_t), 2, pFile);
-    // if (bytes_read != sizeof(instruction)) {
-    if (bytes_read == 0) {
+    uint8_t bytes[2] = {0};
+    size_t bytes_read = fread(&bytes, sizeof(uint8_t), 2, pFile);
+    if (bytes_read != sizeof(bytes)) {
       running = false;
     }
-
-    printf("\n");
-    for (size_t i = 0; i < bytes_read; i++) {
-      printf("%02X", (unsigned)instruction[i]);
-      // printf("%02X", instruction);
+    if (bytes_read > 0 && bytes_read < sizeof(bytes)) {
+      fprintf(stderr, "incomplete instruction detected");
     }
 
     if (!running) {
       break;
     }
 
+    Instruction instruction = ((uint16_t)bytes[0] << 8) | bytes[1];
+    printf("instruction: %04X", instruction);
+
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 1); // black
     SDL_RenderClear(renderer);
 
+    cpu.program_counter += 2;
     printf("\nprogram counter: %d\n", cpu.program_counter);
-    printf("audio timer: %d\n", cpu.sound_timer);
-    printf("delay timer: %d\n", cpu.delay_timer);
-
-    // bool ok = decodeAndExecute(&instruction);
-    // if (!ok) {
-    //   fputs("execute instruction failed\n", stderr);
-    //   return 1;
-    // }
 
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 1); // white
     SDL_FRect pixel = {10, 8, 1, 1};
@@ -239,12 +232,14 @@ int main(int argc, char *argv[]) {
     } else {
       cpu.delay_timer -= 1;
     }
+    printf("delay timer: %d\n", cpu.delay_timer);
 
     if (cpu.sound_timer <= 0) {
       cpu.sound_timer = 60;
     } else {
       cpu.sound_timer -= 1;
     }
+    printf("audio timer: %d\n", cpu.sound_timer);
   }
 
   SDL_Quit();

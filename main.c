@@ -140,7 +140,7 @@ uint16_t pop(uint16_t *address, uint16_t *stack, size_t *count,
   return *address;
 }
 
-int main(void) {
+int main(int argc, char *argv[]) {
   CPU cpu = {.program_counter = 0, .sound_timer = 60, .delay_timer = 60};
   bool running = true;
 

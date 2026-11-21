@@ -1,6 +1,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <sys/types.h>
 #define SDL_MAIN_USE_CALLBACKS 1
 #include <SDL3/SDL.h>
@@ -75,6 +76,11 @@ typedef uint16_t Instruction;
  */
 static const int CLOCK_RATE = 700; // Hz
 static const float CLOCK_PERIOD = 1.0f / CLOCK_RATE;
+
+void panic(const char *message) {
+  fprintf(stderr, "%s", message);
+  abort();
+}
 
 // This function is equivalent to the init() function in Go
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[]) {

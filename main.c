@@ -115,6 +115,24 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event) {
   return SDL_APP_CONTINUE;
 }
 
+static uint16_t getNibble(Instruction *instruction, uint8_t nibble_index) {
+  uint16_t toReturn = *instruction;
+
+  if (nibble_index > 4) {
+    panic("nibble index must be no greater than 3");
+  }
+
+  if (nibble_index > 0) {
+    toReturn >>= 12 / nibble_index;
+  } else {
+    toReturn >>= 12;
+  }
+
+  toReturn <<= 12;
+
+  return toReturn >> 12;
+}
+
 bool fetchInstruction(uint16_t *program_counter) {
   printf("FETCHing instruction from memory at the current program counter\n");
   (*program_counter) += 2;

@@ -138,12 +138,29 @@ bool fetchInstruction(uint16_t *program_counter) {
   (*program_counter) += 2;
   return true;
 }
-bool decodeInstruction(void) {
-  printf("DECODEing the instruction to find out what the emulator should do\n");
-  return true;
-}
-bool executeInstruction(void) {
-  printf("EXECUTEing the instruction\n");
+bool decodeAndExecute(Instruction *instruction) {
+  printf("DECODEing and EXECUTEing the instruction\n");
+
+  switch (*instruction) {
+  case 0x00E0:
+    printf("0x00E0: clear screen");
+    break;
+
+  case 0x00EE:
+    printf("0x00E0: return from subroutine");
+  }
+
+  switch (getNibble(instruction, 0)) {
+  case 0x1:
+    printf("0x1NNN: jump to address NNN");
+  case 0x6:
+    printf("0x6XNN: set V_x = NN");
+  case 0xA:
+    printf("0xANNN: set I = NNN");
+  case 0xD:
+    printf("0xDXYN: draw sprite at coordinate (V_x, V_y)");
+  }
+
   return true;
 }
 
@@ -162,22 +179,11 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
 
   static CPU cpu = {.program_counter = 0, .sound_timer = 60, .delay_timer = 60};
 
-  printf("\n");
-  printf("program counter: %d\n", cpu.program_counter);
+  printf("\nprogram counter: %d\n", cpu.program_counter);
 
-  ok = fetchInstruction(&cpu.program_counter);
-  if (!ok) {
-    fprintf(stderr, "fetch instruction failed\n");
-    return SDL_APP_FAILURE;
-  }
+  Instruction instruction = fetchInstruction(&cpu.program_counter);
 
-  ok = decodeInstruction();
-  if (!ok) {
-    fprintf(stderr, "decode instruction failed\n");
-    return SDL_APP_FAILURE;
-  }
-
-  ok = executeInstruction();
+  ok = decodeAndExecute(&instruction);
   if (!ok) {
     fprintf(stderr, "execute instruction failed\n");
     return SDL_APP_FAILURE;

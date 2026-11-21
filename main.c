@@ -26,6 +26,48 @@ static const int WIDTH = 64;
 static const int FRAMERATE = 60;
 static const float DELTA_TIME = 1.0f / FRAMERATE;
 
+typedef struct {
+  // Stores a memory address
+  uint16_t I;
+
+  // Stores the currently-executing address
+  uint16_t program_counter;
+
+  // each level stores the address that the CPU should return when finished with
+  // a subroutine
+  uint16_t stack[16];
+
+  // General-purpose registers
+  uint8_t V0;
+  uint8_t V1;
+  uint8_t V2;
+  uint8_t V3;
+  uint8_t V4;
+  uint8_t V5;
+  uint8_t V6;
+  uint8_t V7;
+  uint8_t V8;
+  uint8_t V9;
+  uint8_t VA;
+  uint8_t VB;
+  uint8_t VC;
+  uint8_t VD;
+  uint8_t VE;
+
+  /*
+   * Shouldn't be used by any program
+   * Some instructions use this register as a flag
+   */
+  uint8_t VF;
+
+  // These two timers must decrement at 60 Hz, regardless of CPU clock rate
+  uint8_t delay_timer;
+  uint8_t sound_timer;
+
+  // points to the topmost level of the stack
+  uint8_t *stack_pointer;
+} CPU;
+
 typedef uint16_t Instruction;
 
 /*
@@ -67,7 +109,7 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event) {
   return SDL_APP_CONTINUE;
 }
 
-bool fetchInstruction(int *program_counter) {
+bool fetchInstruction(uint16_t *program_counter) {
   printf("FETCHing instruction from memory at the current program counter\n");
   (*program_counter) += 2;
   return true;
@@ -94,22 +136,12 @@ uint16_t pop(uint16_t *address, uint16_t *stack, size_t *count,
 SDL_AppResult SDL_AppIterate(void *appstate) {
   bool ok;
 
-  static int program_counter = 0;
-  static uint16_t index_register = 0;
-
-  /*
-   * 48 byte initial size comes from the following:
-   * https://en.wikipedia.org/wiki/CHIP-8#The_stack
-   */
-  static uint16_t stack[2];
-
-  static uint8_t audio_timer = 60;
-  static uint8_t delay_timer = 60;
+  static CPU cpu = {.program_counter = 0, .sound_timer = 60, .delay_timer = 60};
 
   printf("\n");
-  printf("program counter: %d\n", program_counter);
+  printf("program counter: %d\n", cpu.program_counter);
 
-  ok = fetchInstruction(&program_counter);
+  ok = fetchInstruction(&cpu.program_counter);
   if (!ok) {
     fprintf(stderr, "fetch instruction failed\n");
     return SDL_APP_FAILURE;
@@ -127,8 +159,8 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
     return SDL_APP_FAILURE;
   }
 
-  printf("audio timer: %d\n", audio_timer);
-  printf("delay timer: %d\n", delay_timer);
+  printf("audio timer: %d\n", cpu.sound_timer);
+  printf("delay timer: %d\n", cpu.delay_timer);
 
   const double now =
       ((double)SDL_GetTicks()) / 1000.0; // Convert from milliseconds to seconds
@@ -149,16 +181,16 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
 
   SDL_Delay(CLOCK_PERIOD * 1000);
 
-  if (delay_timer <= 0) {
-    delay_timer = 60;
+  if (cpu.delay_timer <= 0) {
+    cpu.delay_timer = 60;
   } else {
-    delay_timer -= 1;
+    cpu.delay_timer -= 1;
   }
 
-  if (audio_timer <= 0) {
-    audio_timer = 60;
+  if (cpu.sound_timer <= 0) {
+    cpu.sound_timer = 60;
   } else {
-    audio_timer -= 1;
+    cpu.sound_timer -= 1;
   }
 
   return SDL_APP_CONTINUE;

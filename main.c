@@ -56,7 +56,7 @@ typedef struct {
   uint8_t *stack_pointer;
 } CPU;
 
-typedef uint16_t Instruction;
+typedef uint8_t Instruction[2];
 
 static const int FRAMERATE = 60;
 static const float DELTA_TIME = 1.0f / FRAMERATE;
@@ -75,23 +75,23 @@ void panic(const char *message) {
   abort();
 }
 
-static uint16_t getNibble(Instruction *instruction, uint8_t nibble_index) {
-  uint16_t toReturn = *instruction;
-
-  if (nibble_index > 4) {
-    panic("nibble index must be no greater than 3");
-  }
-
-  if (nibble_index > 0) {
-    toReturn >>= 12 / nibble_index;
-  } else {
-    toReturn >>= 12;
-  }
-
-  toReturn <<= 12;
-
-  return toReturn >> 12;
-}
+// static uint16_t getNibble(Instruction *instruction, uint8_t nibble_index) {
+//   uint16_t toReturn = *instruction;
+//
+//   if (nibble_index > 4) {
+//     panic("nibble index must be no greater than 3");
+//   }
+//
+//   if (nibble_index > 0) {
+//     toReturn >>= 12 / nibble_index;
+//   } else {
+//     toReturn >>= 12;
+//   }
+//
+//   toReturn <<= 12;
+//
+//   return toReturn >> 12;
+// }
 
 bool fetchInstruction(uint16_t *program_counter) {
   printf("FETCHing instruction from memory at the current program counter\n");
@@ -99,36 +99,36 @@ bool fetchInstruction(uint16_t *program_counter) {
   return true;
 }
 
-bool decodeAndExecute(Instruction *instruction) {
-  /*
-   * Primary referenced documentation for this function:
-   * https://wojlin.github.io/js-chip8/docs.html#instructions
-   */
-
-  printf("DECODEing and EXECUTEing the instruction\n");
-
-  switch (*instruction) {
-  case 0x00E0:
-    printf("0x00E0: clear screen");
-    break;
-
-  case 0x00EE:
-    printf("0x00E0: return from subroutine");
-  }
-
-  switch (getNibble(instruction, 0)) {
-  case 0x1:
-    printf("0x1NNN: jump to address NNN");
-  case 0x6:
-    printf("0x6XNN: set V_x = NN");
-  case 0xA:
-    printf("0xANNN: set I = NNN");
-  case 0xD:
-    printf("0xDXYN: draw sprite at coordinate (V_x, V_y)");
-  }
-
-  return true;
-}
+// bool decodeAndExecute(Instruction *instruction) {
+//   /*
+//    * Primary referenced documentation for this function:
+//    * https://wojlin.github.io/js-chip8/docs.html#instructions
+//    */
+//
+//   printf("DECODEing and EXECUTEing the instruction\n");
+//
+//   switch (*instruction) {
+//   case 0x00E0:
+//     printf("0x00E0: clear screen");
+//     break;
+//
+//   case 0x00EE:
+//     printf("0x00E0: return from subroutine");
+//   }
+//
+//   switch (getNibble(instruction, 0)) {
+//   case 0x1:
+//     printf("0x1NNN: jump to address NNN");
+//   case 0x6:
+//     printf("0x6XNN: set V_x = NN");
+//   case 0xA:
+//     printf("0xANNN: set I = NNN");
+//   case 0xD:
+//     printf("0xDXYN: draw sprite at coordinate (V_x, V_y)");
+//   }
+//
+//   return true;
+// }
 
 uint16_t push(uint16_t *address, uint16_t *stack, size_t *count,
               size_t capacity) {
@@ -143,12 +143,16 @@ uint16_t pop(uint16_t *address, uint16_t *stack, size_t *count,
 int main(int argc, char *argv[]) {
   // The calling of the binary itself is considered the first argument
   if (argc != 2) {
-    fprintf(stderr, "Usage: %s <file.c8>\n", argv[0]);
+    fprintf(stderr, "Usage: %s <file.c8> OR %s <file.8o>\n", argv[0], argv[0]);
     return 1;
   }
-
   CPU cpu = {.program_counter = 0, .sound_timer = 60, .delay_timer = 60};
-  bool running = true;
+  FILE *pFile = fopen(argv[1], "rb"); // r for read, b for binary
+
+  if (pFile == NULL) {
+    fprintf(stderr, "could not read file `%s`\n", argv[1]);
+    return 1;
+  }
 
   bool ok = SDL_SetAppMetadata("Baby CHIP-8 Interpretter", "1.0-SNAPSHOT",
                                "me.nktg.baby");
@@ -180,6 +184,7 @@ int main(int argc, char *argv[]) {
   SDL_SetRenderLogicalPresentation(renderer, SCREEN_WIDTH, SCREEN_HEIGHT,
                                    SDL_LOGICAL_PRESENTATION_STRETCH);
 
+  bool running = true;
   while (running) {
 
     // This nested while loop is non-blocking
@@ -191,6 +196,23 @@ int main(int argc, char *argv[]) {
       }
     }
 
+    Instruction instruction;
+    size_t bytes_read = fread(&instruction, sizeof(uint8_t), 2, pFile);
+    // if (bytes_read != sizeof(instruction)) {
+    if (bytes_read == 0) {
+      running = false;
+    }
+
+    printf("\n");
+    for (size_t i = 0; i < bytes_read; i++) {
+      printf("%02X", (unsigned)instruction[i]);
+      // printf("%02X", instruction);
+    }
+
+    if (!running) {
+      break;
+    }
+
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 1); // black
     SDL_RenderClear(renderer);
 
@@ -198,13 +220,11 @@ int main(int argc, char *argv[]) {
     printf("audio timer: %d\n", cpu.sound_timer);
     printf("delay timer: %d\n", cpu.delay_timer);
 
-    Instruction instruction = fetchInstruction(&cpu.program_counter);
-
-    bool ok = decodeAndExecute(&instruction);
-    if (!ok) {
-      fputs("execute instruction failed\n", stderr);
-      return 1;
-    }
+    // bool ok = decodeAndExecute(&instruction);
+    // if (!ok) {
+    //   fputs("execute instruction failed\n", stderr);
+    //   return 1;
+    // }
 
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 1); // white
     SDL_FRect pixel = {10, 8, 1, 1};
@@ -228,5 +248,6 @@ int main(int argc, char *argv[]) {
   }
 
   SDL_Quit();
+  fclose(pFile);
   return 0;
 }

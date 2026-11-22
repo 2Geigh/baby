@@ -30,28 +30,17 @@ typedef struct {
   // a subroutine
   uint16_t stack[16];
 
-  // General-purpose registers
-  uint8_t V0;
-  uint8_t V1;
-  uint8_t V2;
-  uint8_t V3;
-  uint8_t V4;
-  uint8_t V5;
-  uint8_t V6;
-  uint8_t V7;
-  uint8_t V8;
-  uint8_t V9;
-  uint8_t VA;
-  uint8_t VB;
-  uint8_t VC;
-  uint8_t VD;
-  uint8_t VE;
-
   /*
-   * Shouldn't be used by any program
+   * General-purpose registers
+   *
+   * VF (index 15) shouldn't be used by any program
    * Some instructions use this register as a flag
    */
-  uint8_t VF;
+  uint8_t V[16];
+
+  // Stores the ROM and other things
+  // 4096 == 0x1000
+  uint8_t memory[4096];
 
   // These two timers must decrement at 60 Hz, regardless of CPU clock rate
   uint8_t delay_timer;
@@ -104,41 +93,71 @@ bool fetchInstruction(uint16_t *program_counter) {
   return true;
 }
 
-// bool decodeAndExecute(Instruction *instruction) {
-//   /*
-//    * Primary referenced documentation for this function:
-//    * https://wojlin.github.io/js-chip8/docs.html#instructions
-//    */
-//
-//   printf("DECODEing and EXECUTEing the instruction\n");
-//
-//   switch (*instruction) {
-//   case 0x00E0:
-//     printf("0x00E0: clear screen");
-//     break;
-//
-//   case 0x00EE:
-//     printf("0x00E0: return from subroutine");
-//   }
-//
-//   switch (getNibble(instruction, 0)) {
-//   case 0x1:
-//     printf("0x1NNN: jump to address NNN");
-//   case 0x6:
-//     printf("0x6XNN: set V_x = NN");
-//   case 0xA:
-//     printf("0xANNN: set I = NNN");
-//   case 0xD:
-//     printf("0xDXYN: draw sprite at coordinate (V_x, V_y)");
-//   }
-//
-//   return true;
-// }
+bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
+                      CPU *cpu) {
+  /*
+   * Primary referenced documentation for this function:
+   * https://wojlin.github.io/js-chip8/docs.html#instructions
+   */
 
-uint16_t push(uint16_t *address, uint16_t *stack, size_t *count,
-              size_t capacity) {
-  return *address;
+  switch (*instruction) {
+  case 0x00E0:
+    printf("0x00E0: Clear screen\n");
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 1); // black
+    SDL_RenderClear(renderer);
+    return true;
+  case 0x00EE:
+    printf("0x00E0: return from subroutine\n");
+    return true;
+  }
+
+  // First nibble
+  switch (*instruction >> 12) {
+  case 0x0001: {
+    int destination_address = (*instruction) & 0x0FFF;
+    printf("0x1NNN: jump to address NNN\n");
+    return true;
+  }
+  case 0x0006: {
+
+    int i = ((*instruction) >> 8) & 0x000F;
+    int value = (*instruction) & 0x00FF;
+
+    printf("0x6XNN: set V[%d] = %d\n", i, value);
+
+    cpu->V[i] = value;
+    return true;
+  }
+
+  case 0x000A: {
+    cpu->I = *instruction & 0x0FFF;
+    printf("0xANNN: set I = %d\n", cpu->I);
+    return true;
+  }
+
+  case 0x000D: {
+    int i_x = ((*instruction) >> 8) & 0x000F;
+    int i_y = ((*instruction) >> 4) & 0x000F;
+    int Vx = cpu->V[i_x];
+    int Vy = cpu->V[i_y];
+
+    printf("0xDXYN: draw sprite at coordinate (V[%d] = %d, V[%d] = %d)\n", i_x,
+           Vx, i_y, Vy);
+
+    SDL_FRect pixel = {Vx, Vy, 1, 1};
+    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 1); // white
+    SDL_RenderFillRect(renderer, &pixel);
+    return true;
+  }
+  }
+
+  return false;
 }
+
+// uint16_t push(uint16_t *address, uint16_t *stack, size_t *count,
+//               size_t capacity) {
+//   return *address;
+// }
 
 uint16_t pop(uint16_t *address, uint16_t *stack, size_t *count,
              size_t capacity) {
@@ -151,7 +170,8 @@ int main(int argc, char *argv[]) {
     fprintf(stderr, "Usage: %s <file.c8> OR %s <file.8o>\n", argv[0], argv[0]);
     return 1;
   }
-  CPU cpu = {.program_counter = 0, .sound_timer = 60, .delay_timer = 60};
+  CPU cpu = {
+      .program_counter = 0, .V = {0}, .sound_timer = 60, .delay_timer = 60};
   FILE *pFile = fopen(argv[1], "rb"); // r for read, b for binary
 
   if (pFile == NULL) {
@@ -217,16 +237,14 @@ int main(int argc, char *argv[]) {
 
     Instruction instruction = ((uint16_t)bytes[0] << 8) | bytes[1];
     printf("instruction: %04X", instruction);
-
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 1); // black
-    SDL_RenderClear(renderer);
-
     cpu.program_counter += 2;
     printf("\nprogram counter: %d\n", cpu.program_counter);
 
-    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 1); // white
-    SDL_FRect pixel = {10, 8, 1, 1};
-    SDL_RenderFillRect(renderer, &pixel);
+    ok = decodeAndExecute(&instruction, renderer, &cpu);
+    if (!ok) {
+      SDL_Log("failed to decode and execute instruction");
+      return SDL_APP_FAILURE;
+    }
 
     SDL_RenderPresent(renderer);
 

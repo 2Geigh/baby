@@ -21,7 +21,9 @@
 
 typedef struct {
   // Stores a memory address
-  uint16_t I;
+  // You should only use the last 12 bits of this field,
+  // as C has no uint12_t type
+  u_int16_t I;
 
   // Stores the currently-executing address
   uint16_t program_counter;
@@ -164,23 +166,76 @@ uint16_t pop(uint16_t *address, uint16_t *stack, size_t *count,
   return *address;
 }
 
+Instruction fetch(CPU *cpu) {
+  int memoryElementLength = sizeof(cpu->memory) / sizeof(cpu->memory[0]);
+
+  bool isOutOfBounds = (cpu->program_counter > memoryElementLength) ||
+                       (cpu->program_counter + 1 > memoryElementLength);
+
+  if (isOutOfBounds) {
+    fprintf(stderr, "program is attempting to reach beyond allocated memory "
+                    "bounds: exited to prevent a segmentation fault");
+    exit(1);
+  }
+
+  uint8_t byte1 = cpu->memory[cpu->program_counter];
+  uint8_t byte2 = cpu->memory[(cpu->program_counter) + 1];
+
+  Instruction instruction = 0x0000;
+
+  instruction = (instruction | byte1);
+  instruction <<= 8;
+  instruction = (instruction | byte2);
+
+  cpu->program_counter += 2;
+
+  return instruction;
+}
+
+bool loadCartridge(char *filename, CPU *cpu) {
+
+  FILE *pFile = fopen(filename, "rb"); // r for read, b for binary
+
+  if (pFile == NULL) {
+    fprintf(stderr, "could not read file `%s`\n", filename);
+    return false;
+  }
+
+  size_t bytes_read =
+      fread(cpu->memory, sizeof(uint8_t), sizeof(cpu->memory), pFile);
+
+  // if (bytes_read != sizeof(cpu->memory)) {
+  //   return false;
+  // }
+
+  fclose(pFile);
+
+  return true;
+}
+
 int main(int argc, char *argv[]) {
+  CPU cpu = {
+      .V = {0},
+      .delay_timer = 60,
+      .memory = {0},
+      .program_counter = 0,
+      .sound_timer = 60,
+  };
+
   // The calling of the binary itself is considered the first argument
   if (argc != 2) {
     fprintf(stderr, "Usage: %s <file.c8> OR %s <file.8o>\n", argv[0], argv[0]);
     return 1;
   }
-  CPU cpu = {
-      .program_counter = 0, .V = {0}, .sound_timer = 60, .delay_timer = 60};
-  FILE *pFile = fopen(argv[1], "rb"); // r for read, b for binary
 
-  if (pFile == NULL) {
-    fprintf(stderr, "could not read file `%s`\n", argv[1]);
-    return 1;
+  bool ok = loadCartridge(argv[1], &cpu);
+  if (!ok) {
+    SDL_Log("failed to load program %s", argv[1]);
+    return SDL_APP_FAILURE;
   }
 
-  bool ok = SDL_SetAppMetadata("Baby CHIP-8 Interpretter", "1.0-SNAPSHOT",
-                               "me.nktg.baby");
+  ok = SDL_SetAppMetadata("Baby CHIP-8 Interpretter", "1.0-SNAPSHOT",
+                          "me.nktg.baby");
   if (!ok) {
     SDL_Log("%s", SDL_GetError());
     return SDL_APP_FAILURE;
@@ -222,22 +277,8 @@ int main(int argc, char *argv[]) {
       }
     }
 
-    uint8_t bytes[2] = {0};
-    size_t bytes_read = fread(&bytes, sizeof(uint8_t), 2, pFile);
-    if (bytes_read != sizeof(bytes)) {
-      running = false;
-    }
-    if (bytes_read > 0 && bytes_read < sizeof(bytes)) {
-      fprintf(stderr, "incomplete instruction detected");
-    }
-
-    if (!running) {
-      break;
-    }
-
-    Instruction instruction = ((uint16_t)bytes[0] << 8) | bytes[1];
+    Instruction instruction = fetch(&cpu);
     printf("instruction: %04X", instruction);
-    cpu.program_counter += 2;
     printf("\nprogram counter: %d\n", cpu.program_counter);
 
     ok = decodeAndExecute(&instruction, renderer, &cpu);
@@ -266,6 +307,5 @@ int main(int argc, char *argv[]) {
   }
 
   SDL_Quit();
-  fclose(pFile);
   return 0;
 }

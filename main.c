@@ -7,12 +7,17 @@
 #include <SDL3/SDL_rect.h>
 #include <SDL3/SDL_render.h>
 #include <SDL3/SDL_video.h>
+#include <limits.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/types.h>
+
+#if CHAR_BIT != 8
+#error "This program requires 8-bit bytes"
+#endif
 
 typedef struct {
   // Stores a memory address

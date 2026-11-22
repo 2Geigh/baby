@@ -20,6 +20,10 @@
 #endif
 
 typedef struct {
+  // each level stores the address that the CPU should return when finished with
+  // a subroutine
+  uint16_t stack[16];
+
   // Stores a memory address
   // You should only use the last 12 bits of this field,
   // as C has no uint12_t type
@@ -28,9 +32,12 @@ typedef struct {
   // Stores the currently-executing address
   uint16_t program_counter;
 
-  // each level stores the address that the CPU should return when finished with
-  // a subroutine
-  uint16_t stack[16];
+  // Stores the ROM and other things
+  // 4096 == 0x1000
+  uint8_t memory[4096];
+
+  // 64 px wide / (8 pixels / 1 byte) * 32 rows = 256 bytes;
+  uint8_t displayBuffer[256];
 
   /*
    * General-purpose registers
@@ -39,10 +46,6 @@ typedef struct {
    * Some instructions use this register as a flag
    */
   uint8_t V[16];
-
-  // Stores the ROM and other things
-  // 4096 == 0x1000
-  uint8_t memory[4096];
 
   // These two timers must decrement at 60 Hz, regardless of CPU clock rate
   uint8_t delay_timer;
@@ -57,14 +60,16 @@ typedef uint16_t Instruction;
 static const int FRAMERATE = 60;
 static const float DELTA_TIME = 1.0f / FRAMERATE;
 
+static const int SCREEN_HEIGHT = 32;
+static const int SCREEN_WIDTH = 64;
+
+static const int ROM_START_INDEX = 0x200;
+
 /*
  * Reference: https://tobiasvl.github.io/blog/write-a-chip-8-emulator/
  */
-static const int CLOCK_RATE = 700; // Hz
+static const int CLOCK_RATE = 12; // Hz
 static const double CLOCK_PERIOD = 1.0f / CLOCK_RATE;
-
-static const int SCREEN_HEIGHT = 32;
-static const int SCREEN_WIDTH = 64;
 
 void panic(const char *message) {
   fprintf(stderr, "%s", message);
@@ -114,41 +119,48 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
   }
 
   // First nibble
-  switch (*instruction >> 12) {
-  case 0x0001: {
+  switch (*instruction & 0xF000) {
+  case 0x1000: {
     int destination_address = (*instruction) & 0x0FFF;
-    printf("0x1NNN: jump to address NNN\n");
+
+    cpu->program_counter = destination_address;
+    printf("0x1NNN: jump to address %d\n", destination_address);
+
     return true;
   }
-  case 0x0006: {
-
+  case 0x6000: {
     int i = ((*instruction) >> 8) & 0x000F;
     int value = (*instruction) & 0x00FF;
 
+    cpu->V[i] = value;
     printf("0x6XNN: set V[%d] = %d\n", i, value);
 
-    cpu->V[i] = value;
     return true;
   }
 
-  case 0x000A: {
+  case 0xA000: {
     cpu->I = *instruction & 0x0FFF;
     printf("0xANNN: set I = %d\n", cpu->I);
     return true;
   }
 
-  case 0x000D: {
+  case 0xD000: {
     int i_x = ((*instruction) >> 8) & 0x000F;
     int i_y = ((*instruction) >> 4) & 0x000F;
     int Vx = cpu->V[i_x];
     int Vy = cpu->V[i_y];
 
-    printf("0xDXYN: draw sprite at coordinate (V[%d] = %d, V[%d] = %d)\n", i_x,
-           Vx, i_y, Vy);
+    // All CHIP-8 sprites are 8 pixels wide and N pixels tall
+    // To easily calculate the memory a sprite uses as 8*N
+    int N = (*instruction) & 0x000F;
 
-    SDL_FRect pixel = {Vx, Vy, 1, 1};
+    SDL_FRect pixel = {Vx, Vy, 8, N};
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 1); // white
     SDL_RenderFillRect(renderer, &pixel);
+
+    printf("0xDXYN: draw sprite at coordinate (V[%d] = %d, V[%d] = %d) that's "
+           "%d pixels tall\n",
+           i_x, Vx, i_y, Vy, N);
     return true;
   }
   }
@@ -201,12 +213,8 @@ bool loadCartridge(char *filename, CPU *cpu) {
     return false;
   }
 
-  size_t bytes_read =
-      fread(cpu->memory, sizeof(uint8_t), sizeof(cpu->memory), pFile);
-
-  // if (bytes_read != sizeof(cpu->memory)) {
-  //   return false;
-  // }
+  size_t bytes_read = fread(cpu->memory + ROM_START_INDEX, sizeof(uint8_t),
+                            sizeof(cpu->memory) - ROM_START_INDEX, pFile);
 
   fclose(pFile);
 
@@ -218,7 +226,7 @@ int main(int argc, char *argv[]) {
       .V = {0},
       .delay_timer = 60,
       .memory = {0},
-      .program_counter = 0,
+      .program_counter = ROM_START_INDEX,
       .sound_timer = 60,
   };
 

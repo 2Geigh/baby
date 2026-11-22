@@ -163,6 +163,16 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
            i_x, Vx, i_y, Vy, N);
     return true;
   }
+
+  case 0x7000: {
+    int i = ((*instruction) >> 8) & 0x00FF;
+    int NN = (*instruction) & 0x00FF;
+
+    cpu->V[i] += NN;
+
+    printf("Add %d to V[%d] (carry flag is not changed)\n", NN, i);
+    return true;
+  }
   }
 
   return false;

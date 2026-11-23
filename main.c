@@ -37,7 +37,7 @@ typedef struct {
   uint8_t memory[4096];
 
   // 64 px wide / (8 pixels / 1 byte) * 32 rows = 256 bytes;
-  uint8_t displayBuffer[256];
+  uint64_t displayBufferRows[32];
 
   /*
    * General-purpose registers
@@ -57,6 +57,12 @@ typedef struct {
 
 typedef uint16_t Instruction;
 
+typedef struct {
+  uint8_t red;
+  uint8_t green;
+  uint8_t blue;
+} Color;
+
 static const int FRAMERATE = 60;
 static const float DELTA_TIME = 1.0f / FRAMERATE;
 
@@ -65,10 +71,12 @@ static const int SCREEN_WIDTH = 64;
 
 static const int ROM_START_INDEX = 0x200;
 
+static const Color OFF_COLOR = {.red = 0, .blue = 0, .green = 0}; // black
+
 /*
  * Reference: https://tobiasvl.github.io/blog/write-a-chip-8-emulator/
  */
-static const int CLOCK_RATE = 12; // Hz
+static const int CLOCK_RATE = 10; // Hz
 static const double CLOCK_PERIOD = 1.0f / CLOCK_RATE;
 
 void panic(const char *message) {
@@ -142,7 +150,7 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
     return true;
   }
   case 0x6000: {
-    int i = ((*instruction) >> 8) & 0x000F;
+    int i = ((*instruction) & 0x0F00) >> 8;
     int value = (*instruction) & 0x00FF;
 
     cpu->V[i] = value;
@@ -150,30 +158,65 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
 
     return true;
   }
-
   case 0xA000: {
     cpu->I = *instruction & 0x0FFF;
+
     printf("0xANNN: set I = %d\n", cpu->I);
     return true;
   }
-
   case 0xD000: {
     int i_x = ((*instruction) >> 8) & 0x000F;
     int i_y = ((*instruction) >> 4) & 0x000F;
-    int Vx = cpu->V[i_x];
-    int Vy = cpu->V[i_y];
 
-    // All CHIP-8 sprites are 8 pixels wide and N pixels tall
-    // To easily calculate the memory a sprite uses as 8*N
+    int x = cpu->V[i_x];
+    int y = cpu->V[i_y];
+
+    bool collisionOccured = false;
+    int I = cpu->I;
     int N = (*instruction) & 0x000F;
 
-    SDL_FRect pixel = {Vx, Vy, 8, N};
-    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 1); // white
-    SDL_RenderFillRect(renderer, &pixel);
+    // for each row of the sprite
+    for (int n = 0; n < N; n++) {
+      uint8_t spriteByte = cpu->memory[I + n];
+
+      // for pixel in the sprite row
+      for (int p = 0; p < 8; p++) {
+
+        uint64_t oldRow = cpu->displayBufferRows[y + n];
+        int oldValue = (oldRow >> (63 - (x + p))) & 1;
+
+        int newValue = (spriteByte >> (7 - p));
+
+        bool collision = (oldValue == 1) && (newValue == 1);
+        if (collision) {
+          collisionOccured = true;
+        }
+
+        Color drawColor;
+        if (newValue == 0 || collision) {
+          drawColor = OFF_COLOR;
+        } else {
+          drawColor.red = 255;
+          drawColor.green = 255;
+          drawColor.blue = 255;
+        }
+        SDL_SetRenderDrawColor(renderer, drawColor.red, drawColor.green,
+                               drawColor.blue, 1);
+
+        SDL_FRect pixel = {x + p, y + n, 1, 1};
+        SDL_RenderFillRect(renderer, &pixel);
+      }
+    }
+
+    if (collisionOccured) {
+      cpu->V[15] = 1;
+    } else {
+      cpu->V[15] = 0;
+    }
 
     printf("0xDXYN: draw sprite at coordinate (V[%d] = %d, V[%d] = %d) that's "
            "%d pixels tall\n",
-           i_x, Vx, i_y, Vy, N);
+           i_x, x, i_y, y, N);
     return true;
   }
 

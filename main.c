@@ -120,7 +120,6 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
     SDL_RenderClear(renderer);
     return true;
   case 0x00EE: {
-
     // pop
     cpu->program_counter = *(cpu->stack_pointer);
     *(cpu->stack_pointer) = 0;
@@ -145,23 +144,14 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
   }
   case 0x2000: {
 
-    bool stackOverflow = false;
-    uint8_t stackSize = 0;
-
-    for (int i = 0; i < 16; i++) {
-      if (cpu->stack[i] == 0) {
-        stackSize = i - 1;
-        stackOverflow = false;
-      }
-    }
-
+    bool stackOverflow = cpu->stack_pointer + 1 > &(cpu->stack[0]) + 15;
     if (stackOverflow) {
       fprintf(stderr, "stack overflow");
       exit(1);
     }
 
-    cpu->stack[stackSize + 1] = cpu->program_counter;
-    cpu->stack_pointer = (cpu->stack + (stackSize + 1));
+    *(cpu->stack_pointer + 1) = cpu->program_counter;
+    cpu->stack_pointer += 1;
 
     cpu->program_counter = (*instruction) & 0x0FFF;
 
@@ -502,6 +492,8 @@ int main(int argc, char *argv[]) {
       .memory = {0},
       .program_counter = ROM_START_INDEX,
       .sound_timer = 60,
+      .stack = {0},
+      .stack_pointer = &(cpu.stack[0]),
   };
 
   // The calling of the binary itself is considered the first argument

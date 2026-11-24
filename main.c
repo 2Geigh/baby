@@ -211,51 +211,86 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
   case 0x8000: {
     int x = ((*instruction) & 0x0F00) >> 8;
     int y = ((*instruction) & 0x00F0) >> 4;
-    int operation = (*instruction) & 0x000F;
+    int operation = (*instruction) & 0xF00F;
 
     switch (operation) {
-    case 0: {
+    case 0x8000: {
       cpu->V[x] = cpu->V[y];
       printf("0x8XY0: set V[%d] = V[%d]\n", x, y);
       return true;
     }
-    case 1: {
+    case 0x8001: {
       cpu->V[x] |= cpu->V[y];
       printf("0x8XY1: set V[%d] |= V[%d]\n", x, y);
       return true;
     }
-    case 2: {
+    case 0x8002: {
       cpu->V[x] &= cpu->V[y];
       printf("0x8XY2: set V[%d] &= V[%d]\n", x, y);
       return true;
     }
-    case 3: {
+    case 0x8003: {
       cpu->V[x] ^= cpu->V[y];
       printf("0x8XY3: set V[%d] ^= V[%d]\n", x, y);
       return true;
     }
-    case 4: {
+    case 0x8004: {
+      bool overflow = cpu->V[x] + cpu->V[y] > 0xFF;
       cpu->V[x] += cpu->V[y];
+
+      if (overflow) {
+        cpu->V[15] = 1;
+      } else {
+        cpu->V[15] = 0;
+      }
+
       printf("0x8XY4: set V[%d] += V[%d]\n", x, y);
       return true;
     }
-    case 5: {
+    case 0x8005: {
+      bool underflow = cpu->V[x] >= cpu->V[y];
+
       cpu->V[x] -= cpu->V[y];
+
+      if (underflow) {
+        cpu->V[15] = 1;
+      } else {
+        cpu->V[15] = 0;
+      }
       printf("0x8XY5: set V[%d] -= V[%d]\n", x, y);
       return true;
     }
-    case 6: {
-      cpu->V[x] >>= 1;
+    case 0x8006: {
+      uint8_t value = cpu->V[x];
+      uint8_t shifted_out = value & 1;
+
+      cpu->V[x] = value >> 1;
+      cpu->V[15] = shifted_out;
+
       printf("0x8XY6: set V[%d] >>= V[%d]\n", x, y);
       return true;
     }
-    case 7: {
+    case 0x8007: {
+      bool underflow = cpu->V[y] >= cpu->V[x];
+
       cpu->V[x] = cpu->V[y] - cpu->V[x];
+
+      if (underflow) {
+        cpu->V[15] = 1;
+      } else {
+        cpu->V[15] = 0;
+      }
+
       printf("0x8XY7: set V[%d] = V[%d] - V[%d]\n", x, y, x);
       return true;
     }
-    case 0x000E: {
-      cpu->V[x] <<= 1;
+    case 0x800E: {
+      uint8_t value = cpu->V[x];
+      uint8_t shifted_out = (value >> 7) & 1;
+
+      cpu->V[x] = (uint8_t)(value << 1);
+      cpu->V[15] = shifted_out;
+
       printf("0x8XYE: set V[%d] <<= 1\n", x);
       return true;
     }

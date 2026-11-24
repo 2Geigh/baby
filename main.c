@@ -136,6 +136,31 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
 
     return true;
   }
+  case 0x2000: {
+
+    bool stackOverflow = false;
+    uint8_t stackSize = 0;
+
+    for (int i = 0; i < 16; i++) {
+      if (cpu->stack[i] == 0) {
+        stackSize = i - 1;
+        stackOverflow = false;
+      }
+    }
+
+    if (stackOverflow) {
+      fprintf(stderr, "stack overflow");
+      exit(1);
+    }
+
+    cpu->stack[stackSize + 1] = cpu->program_counter;
+    cpu->stack_pointer = (uint8_t *)(cpu->stack + (stackSize + 1));
+
+    cpu->program_counter = (*instruction) & 0x0FFF;
+
+    printf("0x2NNN: call a subroutine at address %d\n", cpu->program_counter);
+    return true;
+  }
   case 0x3000: {
     int i = ((*instruction) & 0x0F00) >> 8;
     int NN = (*instruction) & 0x00FF;

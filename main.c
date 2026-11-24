@@ -188,6 +188,20 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
 
     return true;
   }
+  case 0x5000: {
+    int x = ((*instruction) & 0x0F00) >> 8;
+    int y = ((*instruction) & 0x00F0) >> 4;
+
+    if (cpu->V[x] == cpu->V[y]) {
+      cpu->program_counter += 2;
+    }
+
+    printf(
+        "0x5XY0: Skips the next instruction if V[%d] (%d) equals V[%d] (%d)\n",
+        x, cpu->V[x], cpu->V[y], y);
+
+    return true;
+  }
   case 0x6000: {
     int i = ((*instruction) & 0x0F00) >> 8;
     int value = (*instruction) & 0x00FF;

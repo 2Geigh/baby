@@ -181,9 +181,13 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
 
       // for pixel in the sprite row
       for (int p = 0; p < 8; p++) {
+        int x_relative = x;
+        if (x + p >= SCREEN_WIDTH) {
+          x_relative = x + p - SCREEN_WIDTH;
+        }
 
         uint64_t oldRow = cpu->displayBufferRows[y + n];
-        int oldValue = (oldRow >> (63 - (x + p))) & 1;
+        int oldValue = (oldRow >> (63 - (x_relative + p))) & 1;
 
         int newValue = (spriteByte >> (7 - p)) & 1;
 
@@ -218,7 +222,7 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
   }
 
   case 0x7000: {
-    int i = ((*instruction) >> 8) & 0x00FF;
+    int i = ((*instruction) >> 8) & 0x000F;
     int NN = (*instruction) & 0x00FF;
 
     cpu->V[i] += NN;

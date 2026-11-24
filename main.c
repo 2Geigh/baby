@@ -323,9 +323,14 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
         SDL_SetRenderDrawColor(renderer, drawColor.red, drawColor.green,
                                drawColor.blue, 1);
 
-        // SDL_FRect pixel = {x + p, y + n, 1, 1};
-        SDL_RenderPoint(renderer, x + p, y + n);
-        // SDL_RenderFillRect(renderer, &pixel);
+        printf("DXYN=%04X I=%03X Vx=%d Vy=%d row=%d sprite=%02X "
+               "p=%d bit=%d screen=(%d,%d)\n",
+               *instruction, I, x, y, n, spriteByte, p, newValue,
+               x_relative + p, y + n);
+
+        if (oldValue != newValue) {
+          SDL_RenderPoint(renderer, x_relative + p, y + n);
+        }
       }
     }
 
@@ -350,6 +355,86 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
     printf("Add %d to V[%d] (carry flag is not changed)\n", NN, i);
     return true;
   }
+
+  case 0xF000: {
+    int x = ((*instruction) & 0x0F00) >> 8;
+    int operation = (*instruction) & 0x00FF;
+
+    switch (operation) {
+    case 0x0007: {
+      cpu->V[x] = cpu->delay_timer;
+      printf("0xFX07: Set V[%d] to the value of the delay timer\n", x);
+      return true;
+    }
+    // case 0x000A: {
+    //   cpu->V[x] = cpu->delay_timer;
+    //   printf("0xFX07: Set V[%d] to the value of the delay timer\n", x);
+    //   return true;
+    // }
+    case 0x0015: {
+      cpu->delay_timer = cpu->V[x];
+      printf("0xFX15: Sets the value of the delay timer to V[%d]\n", x);
+      return true;
+    }
+    case 0x0018: {
+      cpu->sound_timer = cpu->V[x];
+      printf("0xFX18: Sets the value of the sound timer to V[%d]\n", x);
+      return true;
+    }
+    case 0x001E: {
+      cpu->I += cpu->V[x];
+      printf("0xFX07: Add V[%d] to I\n", x);
+      return true;
+    }
+    // case 0x0029: {
+    //   cpu->V[x] = cpu->delay_timer;
+    //   printf("0xFX07: Set V[%d] to the value of the delay timer\n", x);
+    //   return true;
+    // }
+    case 0x0033: {
+      int hundreds = cpu->V[x] / 100;
+      int tens = (cpu->V[x] / 10) % 10;
+      int ones = (cpu->V[x]) % 10;
+
+      cpu->memory[cpu->I] = hundreds;
+      cpu->memory[(cpu->I) + 1] = tens;
+      cpu->memory[(cpu->I) + 2] = ones;
+
+      printf("0xFX33: Stores the binary-coded decimal representation of V[%d], "
+             "with the hundreds digit in memory at location in I, the tens "
+             "digit at location I+1, and the ones digit at location I+2.\n",
+             x);
+      return true;
+    }
+    case 0x0055: {
+      for (int i = 0; i <= x; i++) {
+        cpu->memory[(cpu->I) + i] = cpu->V[i];
+      }
+
+      printf("0xFX55: Stores from V[0] to V[%d] (inclusive) in "
+             "memory, starting at address I. The offset from I is increased by "
+             "1 for each value written, but I itself is left unmodified\n",
+             x);
+      return true;
+    }
+    case 0x0065: {
+      for (int i = 0; i <= x; i++) {
+        cpu->V[i] = cpu->memory[(cpu->I) + i];
+      }
+
+      printf("0xFX65: Fills from V[0] to V[%d] (inclusive) with values from "
+             "memory, starting at address I. The offset from I is increased by "
+             "1 for each value read, but I itself is left unmodified.\n",
+             x);
+      return true;
+    }
+      // case 0x0007: {
+      //   cpu->V[x] = cpu->delay_timer;
+      //   printf("0xFX07: Set V[%d] to the value of the delay timer\n", x);
+      //   return true;
+      // }
+    }
+  }
   }
 
   return false;
@@ -359,11 +444,6 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
 //               size_t capacity) {
 //   return *address;
 // }
-
-uint16_t pop(uint16_t *address, uint16_t *stack, size_t *count,
-             size_t capacity) {
-  return *address;
-}
 
 Instruction fetch(CPU *cpu) {
   int memoryElementLength = sizeof(cpu->memory) / sizeof(cpu->memory[0]);

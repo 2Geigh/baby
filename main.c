@@ -183,6 +183,73 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
 
     return true;
   }
+  case 0x8000: {
+    int x = ((*instruction) & 0x0F00) >> 8;
+    int y = ((*instruction) & 0x00F0) >> 4;
+    int operation = (*instruction) & 0x000F;
+
+    switch (operation) {
+    case 0: {
+      cpu->V[x] = cpu->V[y];
+      printf("0x8XY0: set V[%d] = V[%d]\n", x, y);
+      return true;
+    }
+    case 1: {
+      cpu->V[x] |= cpu->V[y];
+      printf("0x8XY1: set V[%d] |= V[%d]\n", x, y);
+      return true;
+    }
+    case 2: {
+      cpu->V[x] &= cpu->V[y];
+      printf("0x8XY2: set V[%d] &= V[%d]\n", x, y);
+      return true;
+    }
+    case 3: {
+      cpu->V[x] ^= cpu->V[y];
+      printf("0x8XY3: set V[%d] ^= V[%d]\n", x, y);
+      return true;
+    }
+    case 4: {
+      cpu->V[x] += cpu->V[y];
+      printf("0x8XY4: set V[%d] += V[%d]\n", x, y);
+      return true;
+    }
+    case 5: {
+      cpu->V[x] -= cpu->V[y];
+      printf("0x8XY5: set V[%d] -= V[%d]\n", x, y);
+      return true;
+    }
+    case 6: {
+      cpu->V[x] >>= cpu->V[y];
+      printf("0x8XY6: set V[%d] >>= V[%d]\n", x, y);
+      return true;
+    }
+    case 7: {
+      cpu->V[x] = cpu->V[y] - cpu->V[x];
+      printf("0x8XY7: set V[%d] = V[%d] - V[%d]\n", x, y, x);
+      return true;
+    }
+    case 0x000E: {
+      cpu->V[x] <<= 1;
+      printf("0x8XYE: set V[%d] <<= 1\n", x);
+      return true;
+    }
+    }
+  }
+  case 0x9000: {
+    int x = ((*instruction) & 0x0F00) >> 8;
+    int y = ((*instruction) & 0x00F0) >> 4;
+
+    if (cpu->V[x] != cpu->V[y]) {
+      cpu->program_counter += 2;
+    }
+
+    printf("0x9XY0: Skips the next instruction if V[%d] (%d) does not equal "
+           "V[%d] (%d)\n",
+           x, cpu->V[x], cpu->V[y], y);
+
+    return true;
+  }
   case 0xA000: {
     cpu->I = *instruction & 0x0FFF;
 

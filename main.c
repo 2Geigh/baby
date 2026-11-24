@@ -76,7 +76,7 @@ static const Color OFF_COLOR = {.red = 0, .blue = 0, .green = 0}; // black
 /*
  * Reference: https://tobiasvl.github.io/blog/write-a-chip-8-emulator/
  */
-static const int CLOCK_RATE = 10; // Hz
+static const int CLOCK_RATE = 60; // Hz
 static const double CLOCK_PERIOD = 1.0f / CLOCK_RATE;
 
 void panic(const char *message) {
@@ -173,10 +173,10 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
 
     bool collisionOccured = false;
     int I = cpu->I;
-    int N = (*instruction) & 0x000F;
+    int height = (*instruction) & 0x000F;
 
     // for each row of the sprite
-    for (int n = 0; n < N; n++) {
+    for (int n = 0; n < height; n++) {
       uint8_t spriteByte = cpu->memory[I + n];
 
       // for pixel in the sprite row
@@ -185,26 +185,23 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
         uint64_t oldRow = cpu->displayBufferRows[y + n];
         int oldValue = (oldRow >> (63 - (x + p))) & 1;
 
-        int newValue = (spriteByte >> (7 - p));
+        int newValue = (spriteByte >> (7 - p)) & 1;
 
         bool collision = (oldValue == 1) && (newValue == 1);
         if (collision) {
           collisionOccured = true;
         }
 
-        Color drawColor;
+        Color drawColor = {.red = 255, .green = 255, .blue = 255}; // white
         if (newValue == 0 || collision) {
           drawColor = OFF_COLOR;
-        } else {
-          drawColor.red = 255;
-          drawColor.green = 255;
-          drawColor.blue = 255;
         }
         SDL_SetRenderDrawColor(renderer, drawColor.red, drawColor.green,
                                drawColor.blue, 1);
 
-        SDL_FRect pixel = {x + p, y + n, 1, 1};
-        SDL_RenderFillRect(renderer, &pixel);
+        // SDL_FRect pixel = {x + p, y + n, 1, 1};
+        SDL_RenderPoint(renderer, x + p, y + n);
+        // SDL_RenderFillRect(renderer, &pixel);
       }
     }
 
@@ -216,7 +213,7 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
 
     printf("0xDXYN: draw sprite at coordinate (V[%d] = %d, V[%d] = %d) that's "
            "%d pixels tall\n",
-           i_x, x, i_y, y, N);
+           i_x, x, i_y, y, height);
     return true;
   }
 

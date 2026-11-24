@@ -1,5 +1,5 @@
 {
-  description = "Development Dependencies for Go Yohan Go!";
+  description = "Development Dependencies for the Baby! CHIP-8 interpretter";
 
   inputs = {
     nixpkgs.url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst";

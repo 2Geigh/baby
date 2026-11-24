@@ -41,9 +41,7 @@ typedef struct {
 
   /*
    * General-purpose registers
-   *
-   * VF (index 15) shouldn't be used by any program
-   * Some instructions use this register as a flag
+   * VF (index 15) shouldn't be directly used by any program
    */
   uint8_t V[16];
 
@@ -257,7 +255,7 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
       return true;
     }
     case 6: {
-      cpu->V[x] >>= cpu->V[y];
+      cpu->V[x] >>= 1;
       printf("0x8XY6: set V[%d] >>= V[%d]\n", x, y);
       return true;
     }

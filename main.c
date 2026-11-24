@@ -52,7 +52,7 @@ typedef struct {
   uint8_t sound_timer;
 
   // points to the topmost level of the stack
-  uint8_t *stack_pointer;
+  uint16_t *stack_pointer;
 } CPU;
 
 typedef uint16_t Instruction;
@@ -121,9 +121,18 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 1); // black
     SDL_RenderClear(renderer);
     return true;
-  case 0x00EE:
+  case 0x00EE: {
+
+    // pop
+    cpu->program_counter = *(cpu->stack_pointer);
+    *(cpu->stack_pointer) = 0;
+
+    // decrement
+    cpu->stack_pointer -= 1;
+
     printf("0x00E0: return from subroutine\n");
     return true;
+  }
   }
 
   // First nibble
@@ -154,7 +163,7 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
     }
 
     cpu->stack[stackSize + 1] = cpu->program_counter;
-    cpu->stack_pointer = (uint8_t *)(cpu->stack + (stackSize + 1));
+    cpu->stack_pointer = (cpu->stack + (stackSize + 1));
 
     cpu->program_counter = (*instruction) & 0x0FFF;
 
@@ -182,9 +191,9 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
       cpu->program_counter += 2;
     }
 
-    printf(
-        "0x4XNN: Skips the next instruction if V[%d] (%d) does not equal %d\n",
-        i, cpu->V[i], NN);
+    printf("0x4XNN: Skips the next instruction if V[%d] (%d) does not equal "
+           "%d\n",
+           i, cpu->V[i], NN);
 
     return true;
   }
@@ -196,9 +205,9 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
       cpu->program_counter += 2;
     }
 
-    printf(
-        "0x5XY0: Skips the next instruction if V[%d] (%d) equals V[%d] (%d)\n",
-        x, cpu->V[x], cpu->V[y], y);
+    printf("0x5XY0: Skips the next instruction if V[%d] (%d) equals V[%d] "
+           "(%d)\n",
+           x, cpu->V[x], cpu->V[y], y);
 
     return true;
   }

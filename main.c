@@ -174,6 +174,20 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
 
     return true;
   }
+  case 0x4000: {
+    int i = ((*instruction) & 0x0F00) >> 8;
+    int NN = (*instruction) & 0x00FF;
+
+    if (cpu->V[i] != NN) {
+      cpu->program_counter += 2;
+    }
+
+    printf(
+        "0x4XNN: Skips the next instruction if V[%d] (%d) does not equal %d\n",
+        i, cpu->V[i], NN);
+
+    return true;
+  }
   case 0x6000: {
     int i = ((*instruction) & 0x0F00) >> 8;
     int value = (*instruction) & 0x00FF;

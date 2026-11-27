@@ -1,4 +1,5 @@
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_assert.h>
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_init.h>
@@ -6,6 +7,7 @@
 #include <SDL3/SDL_oldnames.h>
 #include <SDL3/SDL_rect.h>
 #include <SDL3/SDL_render.h>
+#include <SDL3/SDL_scancode.h>
 #include <SDL3/SDL_video.h>
 #include <limits.h>
 #include <stdbool.h>
@@ -51,7 +53,27 @@ typedef struct {
 
   // points to the topmost level of the stack
   uint16_t *stack_pointer;
+
 } CPU;
+
+static const SDL_Scancode keymap[16] = {
+    SDL_SCANCODE_X, // CHIP-8 0
+    SDL_SCANCODE_1, // CHIP-8 1
+    SDL_SCANCODE_2, // CHIP-8 2
+    SDL_SCANCODE_3, // CHIP-8 3
+    SDL_SCANCODE_Q, // CHIP-8 4
+    SDL_SCANCODE_W, // CHIP-8 5
+    SDL_SCANCODE_E, // CHIP-8 6
+    SDL_SCANCODE_A, // CHIP-8 7
+    SDL_SCANCODE_S, // CHIP-8 8
+    SDL_SCANCODE_D, // CHIP-8 9
+    SDL_SCANCODE_Z, // CHIP-8 A
+    SDL_SCANCODE_C, // CHIP-8 B
+    SDL_SCANCODE_4, // CHIP-8 C
+    SDL_SCANCODE_R, // CHIP-8 D
+    SDL_SCANCODE_F, // CHIP-8 E
+    SDL_SCANCODE_V  // CHIP-8 F
+};
 
 typedef uint16_t Instruction;
 
@@ -74,7 +96,7 @@ static const Color OFF_COLOR = {.red = 0, .blue = 0, .green = 0}; // black
 /*
  * Reference: https://tobiasvl.github.io/blog/write-a-chip-8-emulator/
  */
-static const int CLOCK_RATE = 60; // Hz
+static const int CLOCK_RATE = 120; // Hz
 static const double CLOCK_PERIOD = 1.0f / CLOCK_RATE;
 
 void panic(const char *message) {
@@ -107,7 +129,7 @@ bool fetchInstruction(uint16_t *program_counter) {
 }
 
 bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
-                      CPU *cpu) {
+                      CPU *cpu, int *key) {
   /*
    * Primary referenced documentation for this function:
    * https://wojlin.github.io/js-chip8/docs.html#instructions
@@ -388,6 +410,45 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
     return true;
   }
 
+  case 0xE000: {
+    int operation = (*instruction) & 0xE0FF;
+    switch (operation) {
+    case 0xE09E: {
+      int x = ((*instruction) & 0x0F00) >> 8;
+      int key = cpu->V[x] & 0x000F;
+      int SDL3_scancode = keymap[key];
+
+      const bool *key_states = SDL_GetKeyboardState(NULL);
+      if (key_states[SDL3_scancode]) {
+        cpu->program_counter += 2;
+      }
+
+      printf("EX9E: Skips the next instruction if the key stored in V[%d] "
+             "(only consider the lowest nibble) is pressed (usually the next "
+             "instruction is a jump to skip a code block).\n",
+             x);
+      return true;
+    }
+    case 0xE0A1: {
+      int x = ((*instruction) & 0x0F00) >> 8;
+      int key = cpu->V[x] & 0x000F;
+      int SDL3_scancode = keymap[key];
+
+      const bool *key_states = SDL_GetKeyboardState(NULL);
+      if (!key_states[SDL3_scancode]) {
+        cpu->program_counter += 2;
+      }
+
+      printf(
+          "EXA1: Skips the next instruction if the key stored in V[%d] "
+          "(only consider the lowest nibble) is NOT pressed (usually the next "
+          "instruction is a jump to skip a code block).\n",
+          x);
+      return true;
+    }
+    }
+  }
+
   case 0xF000: {
     int x = ((*instruction) & 0x0F00) >> 8;
     int operation = (*instruction) & 0x00FF;
@@ -398,11 +459,23 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer *renderer,
       printf("0xFX07: Set V[%d] to the value of the delay timer\n", x);
       return true;
     }
-    // case 0x000A: {
-    //   cpu->V[x] = cpu->delay_timer;
-    //   printf("0xFX07: Set V[%d] to the value of the delay timer\n", x);
-    //   return true;
-    // }
+    case 0x000A: {
+      int x = ((*instruction) & 0x0F00) >> 8;
+
+      if (key) {
+        cpu->V[x] = (uint8_t)(*key);
+        *key = 0;
+      } else {
+        cpu->program_counter -= 2;
+      }
+
+      printf("FX0A: A key press is awaited, and then stored in V[%d] (%d) "
+             "(blocking "
+             "operation, all instruction halted until next key event, delay "
+             "and sound timers should continue processing).\n",
+             x, *key);
+      return true;
+    }
     case 0x0015: {
       cpu->delay_timer = cpu->V[x];
       printf("0xFX15: Sets the value of the delay timer to V[%d]\n", x);
@@ -575,6 +648,7 @@ int main(int argc, char *argv[]) {
 
   bool running = true;
   while (running) {
+    int key = 0;
     printf("\n");
 
     // This nested while loop is non-blocking
@@ -583,6 +657,8 @@ int main(int argc, char *argv[]) {
       switch (event.type) {
       case SDL_EVENT_QUIT:
         running = false;
+      case SDL_EVENT_KEY_DOWN:
+        key = event.key.scancode;
       }
     }
 
@@ -590,7 +666,7 @@ int main(int argc, char *argv[]) {
     printf("instruction: %04X", instruction);
     printf("\nprogram counter: %d\n", cpu.program_counter);
 
-    ok = decodeAndExecute(&instruction, renderer, &cpu);
+    ok = decodeAndExecute(&instruction, renderer, &cpu, &key);
     if (!ok) {
       SDL_Log("failed to decode and execute instruction");
       return SDL_APP_FAILURE;

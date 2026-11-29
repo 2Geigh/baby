@@ -21,6 +21,8 @@
 #error "This program requires 8-bit bytes"
 #endif
 
+#define DEBUG_PRINTING false
+
 static const SDL_Scancode keymap[16] = {
     SDL_SCANCODE_X, // CHIP-8 0
     SDL_SCANCODE_1, // CHIP-8 1
@@ -40,6 +42,11 @@ static const SDL_Scancode keymap[16] = {
     SDL_SCANCODE_V  // CHIP-8 F
 };
 
+typedef struct {
+  uint64_t data;
+  size_t nbits;
+} Bitset;
+
 typedef uint16_t Instruction;
 
 typedef struct {
@@ -51,10 +58,14 @@ typedef struct {
 typedef struct {
   Color off_color;
   Color on_color;
+  uint8_t height_px;
+  uint8_t width_px;
+} Screen;
+
+typedef struct {
   int fps;
   int delta_time;
-  int screen_height;
-  int screen_width;
+  Screen screen;
 } Chip8_machine_specs;
 
 typedef struct {
@@ -92,12 +103,20 @@ typedef struct {
   uint8_t delay_timer;
   uint8_t sound_timer;
 
+  bool screenRerenderDue;
+
 } Chip8_emulation_specs;
 
 typedef struct {
   Chip8_emulation_specs emulation;
   Chip8_machine_specs machine;
 } Chip8;
+
+void clear_display_buffer(Chip8 *chip8) {
+  for (int i = 0; i < 32; i++) {
+    chip8->emulation.displayBufferRows[i] = 0;
+  }
+}
 
 void panic(const char *message) {
   SDL_Log("%s", message);
@@ -109,6 +128,9 @@ bool fetchInstruction(uint16_t *program_counter) {
   return true;
 }
 
+static const uint8_t SCREEN_WIDTH_PIXELS = 64;
+static const uint8_t SCREEN_HEIGHT_PIXELS = 32;
+
 bool decodeAndExecute(Instruction *instruction, SDL_Renderer **renderer,
                       Chip8 *chip8, int *key) {
   /*
@@ -118,13 +140,18 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer **renderer,
 
   switch (*instruction) {
   case 0x00E0:
-    printf("0x00E0: Clear screen\n");
-    SDL_SetRenderDrawColor(*renderer, chip8->machine.off_color.red,
-                           chip8->machine.off_color.green,
-                           chip8->machine.off_color.blue, 1);
-    SDL_RenderClear(*renderer);
+    if (DEBUG_PRINTING) {
+      printf("0x00E0: Clear screen\n");
+    }
+
+    clear_display_buffer(chip8);
+    chip8->emulation.screenRerenderDue = true;
     return true;
   case 0x00EE: {
+    if (DEBUG_PRINTING) {
+      printf("0x00E0: return from subroutine\n");
+    }
+
     // pop
     chip8->emulation.program_counter = *(chip8->emulation.stack_pointer);
     *(chip8->emulation.stack_pointer) = 0;
@@ -132,7 +159,6 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer **renderer,
     // decrement
     chip8->emulation.stack_pointer -= 1;
 
-    // printf("0x00E0: return from subroutine\n");
     return true;
   }
   }
@@ -143,7 +169,10 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer **renderer,
     int destination_address = (*instruction) & 0x0FFF;
 
     chip8->emulation.program_counter = destination_address;
-    // printf("0x1NNN: jump to address %d\n", destination_address);
+
+    if (DEBUG_PRINTING) {
+      printf("0x1NNN: jump to address %d\n", destination_address);
+    }
 
     return true;
   }
@@ -151,9 +180,9 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer **renderer,
 
     bool stackOverflow =
         chip8->emulation.stack_pointer + 1 > &(chip8->emulation.stack[0]) + 15;
+
     if (stackOverflow) {
-      fprintf(stderr, "stack overflow");
-      exit(1);
+      panic("stack oveflow");
     }
 
     *(chip8->emulation.stack_pointer + 1) = chip8->emulation.program_counter;
@@ -161,8 +190,10 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer **renderer,
 
     chip8->emulation.program_counter = (*instruction) & 0x0FFF;
 
-    // printf("0x2NNN: call a subroutine at address %d\n",
-    // cpu->program_counter);
+    if (DEBUG_PRINTING) {
+      printf("0x2NNN: call a subroutine at address %d\n",
+             chip8->emulation.program_counter);
+    }
     return true;
   }
   case 0x3000: {
@@ -311,77 +342,96 @@ bool decodeAndExecute(Instruction *instruction, SDL_Renderer **renderer,
       chip8->emulation.program_counter += 2;
     }
 
-    // printf("0x9XY0: Skips the next instruction if V[%d] (%d) does not equal "
-    //        "V[%d] (%d)\n",
-    //        x, chip8->emulation.V[x], chip8->emulation.V[y], y);
-
+    if (DEBUG_PRINTING) {
+      printf("0x9XY0: Skips the next instruction if V[%d] (%d) does not equal "
+             "V[%d] (%d)\n",
+             x, chip8->emulation.V[x], chip8->emulation.V[y], y);
+    }
     return true;
   }
   case 0xA000: {
     chip8->emulation.I = *instruction & 0x0FFF;
 
-    // printf("0xANNN: set I = %d\n", chip8->emulation.I);
+    if (DEBUG_PRINTING) {
+      printf("0xANNN: set I = %d\n", chip8->emulation.I);
+    }
     return true;
   }
   case 0xD000: {
-    int i_x = ((*instruction) >> 8) & 0x000F;
-    int i_y = ((*instruction) >> 4) & 0x000F;
 
-    int x = chip8->emulation.V[i_x];
-    int y = chip8->emulation.V[i_y];
+    typedef struct {
+      Bitset rowToDraw;
+      uint8_t height;
+      uint8_t x;
+      uint8_t y;
+    } Sprite;
 
-    bool collisionOccured = false;
-    int I = chip8->emulation.I;
-    int height = (*instruction) & 0x000F;
+    Sprite sprite = {
+        .height = (*instruction) & 0x000F,
+        .x = chip8->emulation.V[(*instruction & 0x0F00) >> 8],
+        .y = chip8->emulation.V[(*instruction & 0x00F0) >> 4],
+        .rowToDraw.nbits = sizeof(chip8->emulation.memory[0]) * CHAR_BIT,
+    };
 
-    // for each row of the sprite
-    for (int n = 0; n < height; n++) {
-      uint8_t spriteByte = chip8->emulation.memory[I + n];
+    if (sprite.x >= chip8->machine.screen.width_px) {
+      sprite.x -= chip8->machine.screen.width_px;
+    }
+    if (sprite.y >= chip8->machine.screen.height_px) {
+      sprite.y -= chip8->machine.screen.height_px;
+    }
 
-      // for pixel in the sprite row
-      for (int p = 0; p < 8; p++) {
-        int x_relative = x;
-        if (x + p >= chip8->machine.screen_width) {
-          x_relative = x + p - chip8->machine.screen_width;
+    bool collision = false;
+
+    for (int row = 0; row < sprite.height; row++) {
+      sprite.rowToDraw.data = chip8->emulation.memory[chip8->emulation.I + row];
+
+      for (int pixel = 0; pixel < sprite.rowToDraw.nbits; pixel++) {
+        unsigned bit = (sprite.rowToDraw.nbits - 1) - pixel;
+        uint64_t pixelToDraw = (sprite.rowToDraw.data >> bit) & 1;
+
+        // TODO: Clarify these two lines with LLM
+        int screenX = (sprite.x + pixel) % chip8->machine.screen.width_px;
+        int screenY = (sprite.y + row) % chip8->machine.screen.height_px;
+
+        bit = chip8->machine.screen.width_px - 1 - screenX;
+        uint64_t mask = UINT64_C(1) << bit;
+
+        uint64_t *displayRow = &chip8->emulation.displayBufferRows[screenY];
+        bool existingPixel = (*displayRow & mask) != 0;
+
+        if (pixelToDraw) {
+          *displayRow ^= mask;
         }
 
-        uint64_t oldRow = chip8->emulation.displayBufferRows[y + n];
-        int oldValue = (oldRow >> (63 - (x_relative + p))) & 1;
-
-        int newValue = (spriteByte >> (7 - p)) & 1;
-
-        bool collision = (oldValue == 1) && (newValue == 1);
-        if (collision) {
-          collisionOccured = true;
+        if (existingPixel) {
+          collision = true;
         }
 
-        Color drawColor = chip8->machine.on_color;
-        if (newValue == 0 || collision) {
-          drawColor = chip8->machine.off_color;
-        }
-        SDL_SetRenderDrawColor(*renderer, drawColor.red, drawColor.green,
-                               drawColor.blue, 1);
-
-        // printf("DXYN=%04X I=%03X Vx=%d Vy=%d row=%d sprite=%02X "
-        //        "p=%d bit=%d screen=(%d,%d)\n",
-        //        *instruction, I, x, y, n, spriteByte, p, newValue,
-        //        x_relative + p, y + n);
-
-        if (oldValue != newValue) {
-          SDL_RenderPoint(*renderer, x_relative + p, y + n);
+        if (DEBUG_PRINTING) {
+          printf("DXYN=%04X I=%03X Vx=%d Vy=%d row=%d sprite=%d "
+                 "p=%d bit=%d screen=(%d,%d)\n",
+                 *instruction, chip8->emulation.I, sprite.x, sprite.y, row,
+                 (int)sprite.rowToDraw.data, pixel, (int)(pixelToDraw >> bit),
+                 sprite.x + pixel, sprite.y + row);
         }
       }
     }
 
-    if (collisionOccured) {
+    if (collision) {
       chip8->emulation.V[15] = 1;
     } else {
       chip8->emulation.V[15] = 0;
     }
 
-    printf("0xDXYN: draw sprite at coordinate (V[%d] = %d, V[%d] = %d) that's "
-           "%d pixels tall\n",
-           i_x, x, i_y, y, height);
+    chip8->emulation.screenRerenderDue = true;
+
+    if (DEBUG_PRINTING) {
+      printf(
+          "0xDXYN: draw sprite at coordinate (V[%d] = %d, V[%d] = %d) that's "
+          "%d pixels tall\n",
+          *instruction & 0x0F00, sprite.x, *instruction & 0x00F0, sprite.y,
+          sprite.height);
+    }
     return true;
   }
 
@@ -606,16 +656,18 @@ void initialize_interpretter(Chip8 *chip8) {
   (chip8->emulation.rom_start_index) = (uint16_t)0x200;
   (chip8->emulation.program_counter) = chip8->emulation.rom_start_index;
 
-  (chip8->machine.screen_height) = 32;
-  (chip8->machine.screen_width) = 64;
+  (chip8->machine.screen.height_px) = 32;
+  (chip8->machine.screen.width_px) = 64;
 
   Color off_color = {.red = 0, .green = 0, .blue = 0};      // black
   Color on_color = {.red = 255, .green = 255, .blue = 255}; // white
-  (chip8->machine.off_color) = off_color;
-  (chip8->machine.on_color) = on_color;
+  (chip8->machine.screen.off_color) = off_color;
+  (chip8->machine.screen.on_color) = on_color;
 
   (chip8->machine.fps) = 60;
   (chip8->machine.delta_time) = 1.0f / chip8->machine.fps;
+
+  chip8->emulation.screenRerenderDue = false;
 }
 
 bool initialize_SDL_context(char *title, char *version, char *identifier,
@@ -633,8 +685,8 @@ bool initialize_SDL_context(char *title, char *version, char *identifier,
 
   int scale_multiplier = 15;
   *window = SDL_CreateWindow(
-      title, chip8->machine.screen_width * scale_multiplier,
-      chip8->machine.screen_height * scale_multiplier, SDL_WINDOW_RESIZABLE);
+      title, chip8->machine.screen.width_px * scale_multiplier,
+      chip8->machine.screen.height_px * scale_multiplier, SDL_WINDOW_RESIZABLE);
   if (window == NULL) {
     return false;
   }
@@ -644,11 +696,27 @@ bool initialize_SDL_context(char *title, char *version, char *identifier,
     return false;
   }
 
-  SDL_SetRenderLogicalPresentation(*renderer, chip8->machine.screen_width,
-                                   chip8->machine.screen_height,
+  SDL_SetRenderLogicalPresentation(*renderer, chip8->machine.screen.width_px,
+                                   chip8->machine.screen.height_px,
                                    SDL_LOGICAL_PRESENTATION_STRETCH);
 
   return true;
+}
+
+void render_display_buffer(Chip8 *chip8, SDL_Renderer **renderer) {
+  for (int row = 0; row < chip8->machine.screen.height_px; row++) {
+    for (int pixel = 0; pixel < chip8->machine.screen.width_px; pixel++) {
+      unsigned bit = (chip8->machine.screen.width_px - 1) - pixel;
+      bool on = (chip8->emulation.displayBufferRows[row] >> bit) & 1;
+
+      Color drawColor =
+          on ? chip8->machine.screen.on_color : chip8->machine.screen.off_color;
+
+      SDL_SetRenderDrawColor(*renderer, drawColor.red, drawColor.green,
+                             drawColor.blue, 1);
+      SDL_RenderPoint(*renderer, pixel, row);
+    }
+  }
 }
 
 int main(int argc, char *argv[]) {
@@ -681,6 +749,11 @@ int main(int argc, char *argv[]) {
     panic(SDL_GetError());
   }
 
+  SDL_SetRenderDrawColor(renderer, chip8.machine.screen.off_color.red,
+                         chip8.machine.screen.off_color.green,
+                         chip8.machine.screen.off_color.blue, 1);
+  SDL_RenderClear(renderer);
+
   bool running = true;
   while (running) {
     int key = 0;
@@ -691,6 +764,7 @@ int main(int argc, char *argv[]) {
       switch (event.type) {
       case SDL_EVENT_QUIT:
         running = false;
+        break;
       case SDL_EVENT_KEY_DOWN:
         key = event.key.scancode;
       }
@@ -703,11 +777,15 @@ int main(int argc, char *argv[]) {
     ok = decodeAndExecute(&instruction, &renderer, &chip8, &key);
     if (!ok) {
       snprintf(panic_message_buffer, sizeof(panic_message_buffer),
-               "failed to decode and execute instruction %d", instruction);
+               "failed to decode and execute instruction %04X", instruction);
       panic(panic_message_buffer);
     }
 
-    SDL_RenderPresent(renderer);
+    if (chip8.emulation.screenRerenderDue) {
+      render_display_buffer(&chip8, &renderer);
+      SDL_RenderPresent(renderer);
+      chip8.emulation.screenRerenderDue = false;
+    }
 
     SDL_Delay(chip8.machine.delta_time * 1000);
 

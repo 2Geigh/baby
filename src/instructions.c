@@ -83,16 +83,15 @@ void skipNextInstIf_VX_Equals_NN(Instruction *instruction, Chip8 *chip8,
 void skipNextInstIf_VX_NotEquals_NN(Instruction *instruction, Chip8 *chip8,
                                     bool DEBUG_PRINTING) {
   int x = ((*instruction) & 0x0F00) >> 8;
-  int y = ((*instruction) & 0x00F0) >> 4;
+  int NN = (*instruction) & 0x00FF;
 
-  if (chip8->emulation.V[x] != chip8->emulation.V[y]) {
+  if (chip8->emulation.V[x] != NN) {
     chip8->emulation.program_counter += 2;
   }
 
   if (DEBUG_PRINTING) {
-    printf("0x9XY0: Skips the next instruction if V[%d] (%d) does not equal "
-           "V[%d] (%d)\n",
-           x, chip8->emulation.V[x], chip8->emulation.V[y], y);
+    printf("0x9XY0: Skips the next instruction if V[%d] (%d) != %d\n", x,
+           chip8->emulation.V[x], NN);
   }
 }
 

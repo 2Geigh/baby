@@ -12,9 +12,8 @@
     devShells = nixpkgs.lib.genAttrs systems (system: {
       default = nixpkgs.legacyPackages.${system}.mkShell {
         packages = with nixpkgs.legacyPackages.${system}; [
-          # docker
-          # docker-compose
           clang
+          gdb
           pkg-config
           sdl3
         ];

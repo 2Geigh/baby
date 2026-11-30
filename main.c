@@ -99,8 +99,7 @@ int main(int argc, char *argv[]) {
     }
 
     SDL_Delay(chip8.machine.delta_time * 1000);
-    // UpdateTimers(&chip8);
-    // printf("\n");
+    UpdateTimers(&chip8);
   }
 
   SDL_Quit();

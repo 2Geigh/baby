@@ -34,8 +34,8 @@ void returnFromSubroutine(Chip8 *chip8, bool DEBUG_PRINTING) {
   chip8->emulation.stack_pointer -= 1;
 }
 
-void jumpToAddressNNN(Instruction *instruction, Chip8 *chip8,
-                      bool DEBUG_PRINTING) {
+void jumpToAddressNNN(const Instruction *instruction, Chip8 *chip8,
+                      const bool DEBUG_PRINTING) {
   int destination_address = (*instruction) & 0x0FFF;
 
   chip8->emulation.program_counter = destination_address;
@@ -45,8 +45,8 @@ void jumpToAddressNNN(Instruction *instruction, Chip8 *chip8,
   }
 }
 
-void callSubroutineAtNNN(Instruction *instruction, Chip8 *chip8,
-                         bool DEBUG_PRINTING) {
+void callSubroutineAtNNN(const Instruction *instruction, Chip8 *chip8,
+                         const bool DEBUG_PRINTING) {
   bool stackOverflow =
       chip8->emulation.stack_pointer + 1 > &(chip8->emulation.stack[0]) + 15;
 
@@ -65,8 +65,8 @@ void callSubroutineAtNNN(Instruction *instruction, Chip8 *chip8,
   }
 }
 
-void skipNextInstIf_VX_Equals_NN(Instruction *instruction, Chip8 *chip8,
-                                 bool DEBUG_PRINTING) {
+void skipNextInstIf_VX_Equals_NN(const Instruction *instruction, Chip8 *chip8,
+                                 const bool DEBUG_PRINTING) {
   int i = ((*instruction) & 0x0F00) >> 8;
   int NN = (*instruction) & 0x00FF;
 
@@ -80,8 +80,8 @@ void skipNextInstIf_VX_Equals_NN(Instruction *instruction, Chip8 *chip8,
   }
 }
 
-void skipNextInstIf_VX_NotEquals_NN(Instruction *instruction, Chip8 *chip8,
-                                    bool DEBUG_PRINTING) {
+void skipNextInstIf_VX_NotEquals_NN(const Instruction *instruction,
+                                    Chip8 *chip8, const bool DEBUG_PRINTING) {
   int x = ((*instruction) & 0x0F00) >> 8;
   int NN = (*instruction) & 0x00FF;
 
@@ -95,8 +95,8 @@ void skipNextInstIf_VX_NotEquals_NN(Instruction *instruction, Chip8 *chip8,
   }
 }
 
-void skipNextInstIf_VX_Equals_VY(Instruction *instruction, Chip8 *chip8,
-                                 bool DEBUG_PRINTING) {
+void skipNextInstIf_VX_Equals_VY(const Instruction *instruction, Chip8 *chip8,
+                                 const bool DEBUG_PRINTING) {
   int x = ((*instruction) & 0x0F00) >> 8;
   int y = ((*instruction) & 0x00F0) >> 4;
 
@@ -111,8 +111,8 @@ void skipNextInstIf_VX_Equals_VY(Instruction *instruction, Chip8 *chip8,
   }
 }
 
-void skipNextInstIf_VX_NotEquals_VY(Instruction *instruction, Chip8 *chip8,
-                                    bool DEBUG_PRINTING) {
+void skipNextInstIf_VX_NotEquals_VY(const Instruction *instruction,
+                                    Chip8 *chip8, const bool DEBUG_PRINTING) {
   int x = ((*instruction) & 0x0F00) >> 8;
   int y = ((*instruction) & 0x00F0) >> 4;
 
@@ -127,8 +127,8 @@ void skipNextInstIf_VX_NotEquals_VY(Instruction *instruction, Chip8 *chip8,
   }
 }
 
-void drawSpriteAtXY(Instruction *instruction, Chip8 *chip8,
-                    bool DEBUG_PRINTING) {
+void drawSpriteAtXY(const Instruction *instruction, Chip8 *chip8,
+                    const bool DEBUG_PRINTING) {
   typedef struct {
     Bitset rowToDraw;
     uint8_t height;
@@ -205,8 +205,9 @@ void drawSpriteAtXY(Instruction *instruction, Chip8 *chip8,
   // }
 }
 
-void skipIfKeyIsPressed(Instruction *instruction, Chip8 *chip8,
-                        const SDL_Scancode keymap[16], bool DEBUG_PRINTING) {
+void skipIfKeyIsPressed(const Instruction *instruction, Chip8 *chip8,
+                        const SDL_Scancode keymap[16],
+                        const bool DEBUG_PRINTING) {
   int x = ((*instruction) & 0x0F00) >> 8;
   int key = chip8->emulation.V[x] & 0x000F;
   int SDL3_scancode = keymap[key];
@@ -224,8 +225,9 @@ void skipIfKeyIsPressed(Instruction *instruction, Chip8 *chip8,
   }
 }
 
-void skipIfKeyIsNotPressed(Instruction *instruction, Chip8 *chip8,
-                           const SDL_Scancode keymap[16], bool DEBUG_PRINTING) {
+void skipIfKeyIsNotPressed(const Instruction *instruction, Chip8 *chip8,
+                           const SDL_Scancode keymap[16],
+                           const bool DEBUG_PRINTING) {
   int x = ((*instruction) & 0x0F00) >> 8;
   int key = chip8->emulation.V[x] & 0x000F;
   int SDL3_scancode = keymap[key];
@@ -243,8 +245,8 @@ void skipIfKeyIsNotPressed(Instruction *instruction, Chip8 *chip8,
   }
 }
 
-void storeNN_In_VX(Instruction *instruction, Chip8 *chip8,
-                   bool DEBUG_PRINTING) {
+void storeNN_In_VX(const Instruction *instruction, Chip8 *chip8,
+                   const bool DEBUG_PRINTING) {
   int i = ((*instruction) & 0x0F00) >> 8;
   int value = (*instruction) & 0x00FF;
 
@@ -255,8 +257,8 @@ void storeNN_In_VX(Instruction *instruction, Chip8 *chip8,
   }
 }
 
-bool registerArithmetic(Instruction *instruction, Chip8 *chip8,
-                        bool DEBUG_PRINTING) {
+bool registerArithmetic(const Instruction *instruction, Chip8 *chip8,
+                        const bool DEBUG_PRINTING) {
   int x = ((*instruction) & 0x0F00) >> 8;
   int y = ((*instruction) & 0x00F0) >> 4;
   int operation = (*instruction) & 0xF00F;
@@ -386,7 +388,8 @@ void skipNextInstIf_VX_NotEqualsYY(Instruction *instruction, Chip8 *chip8,
   }
 }
 
-void add_NN_To_VX(Instruction *instruction, Chip8 *chip8, bool DEBUG_PRINTING) {
+void add_NN_To_VX(const Instruction *instruction, Chip8 *chip8,
+                  const bool DEBUG_PRINTING) {
   int i = ((*instruction) >> 8) & 0x000F;
   int NN = (*instruction) & 0x00FF;
 
@@ -397,8 +400,8 @@ void add_NN_To_VX(Instruction *instruction, Chip8 *chip8, bool DEBUG_PRINTING) {
   }
 }
 
-bool miscellaneousOperations(Instruction *instruction, Chip8 *chip8,
-                             bool DEBUG_PRINTING, int *key) {
+bool miscellaneousOperations(const Instruction *instruction, Chip8 *chip8,
+                             const bool DEBUG_PRINTING, int *key) {
   int x = ((*instruction) & 0x0F00) >> 8;
   int operation = (*instruction) & 0xF0FF;
 
@@ -502,8 +505,26 @@ bool miscellaneousOperations(Instruction *instruction, Chip8 *chip8,
   }
 }
 
-bool DecodeAndExecute(Instruction *instruction, Chip8 *chip8, int *key,
-                      const SDL_Scancode keymap[16], bool DEBUG_PRINTING) {
+bool checkKeyInput(const Instruction *instruction, Chip8 *chip8,
+                   const SDL_Scancode keymap[16], const bool DEBUG_PRINTING) {
+  switch ((*instruction) & 0xF0FF) {
+
+  case 0xE09E:
+    skipIfKeyIsPressed(instruction, chip8, keymap, DEBUG_PRINTING);
+    return true;
+
+  case 0xE0A1:
+    skipIfKeyIsNotPressed(instruction, chip8, keymap, DEBUG_PRINTING);
+    return true;
+
+  default:
+    return false;
+  }
+}
+
+bool DecodeAndExecute(const Instruction *instruction, Chip8 *chip8, int *key,
+                      const SDL_Scancode keymap[16],
+                      const bool DEBUG_PRINTING) {
 
   /*
    * Primary referenced documentation for this function:
@@ -573,12 +594,9 @@ bool DecodeAndExecute(Instruction *instruction, Chip8 *chip8, int *key,
     return true;
 
   case 0xE000:
-    skipIfKeyIsPressed(instruction, chip8, keymap, DEBUG_PRINTING);
-    return true;
-
-  case 0xE0A1:
-    skipIfKeyIsNotPressed(instruction, chip8, keymap, DEBUG_PRINTING);
-    return true;
+    if (checkKeyInput(instruction, chip8, keymap, DEBUG_PRINTING)) {
+      return true;
+    }
 
   case 0xF000:
     if (miscellaneousOperations(instruction, chip8, DEBUG_PRINTING, key)) {

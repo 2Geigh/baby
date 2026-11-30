@@ -522,6 +522,17 @@ bool checkKeyInput(const Instruction *instruction, Chip8 *chip8,
   }
 }
 
+void jumpToAddressNNN_Plus_V0(const Instruction *instruction, Chip8 *chip8,
+                              const bool DEBUG_PRINTING) {
+  int NNN = (*instruction) & 0x0FFF;
+
+  chip8->emulation.program_counter = chip8->emulation.V[0] + NNN;
+
+  if (DEBUG_PRINTING) {
+    printf("0xBNNN: Set PC = V[0] (%d) + NNN (%d)", chip8->emulation.V[0], NNN);
+  }
+}
+
 bool DecodeAndExecute(const Instruction *instruction, Chip8 *chip8, int *key,
                       const SDL_Scancode keymap[16],
                       const bool DEBUG_PRINTING) {
@@ -569,6 +580,10 @@ bool DecodeAndExecute(const Instruction *instruction, Chip8 *chip8, int *key,
     (void)storeNN_In_VX(instruction, chip8, DEBUG_PRINTING);
     return true;
 
+  case 0x7000:
+    (void)add_NN_To_VX(instruction, chip8, DEBUG_PRINTING);
+    return true;
+
   case 0x8000:
     if (registerArithmetic(instruction, chip8, DEBUG_PRINTING)) {
       return true;
@@ -585,12 +600,12 @@ bool DecodeAndExecute(const Instruction *instruction, Chip8 *chip8, int *key,
     }
     return true;
 
-  case 0xD000:
-    drawSpriteAtXY(instruction, chip8, DEBUG_PRINTING);
+  case 0xB000:
+    (void)jumpToAddressNNN_Plus_V0(instruction, chip8, DEBUG_PRINTING);
     return true;
 
-  case 0x7000:
-    (void)add_NN_To_VX(instruction, chip8, DEBUG_PRINTING);
+  case 0xD000:
+    drawSpriteAtXY(instruction, chip8, DEBUG_PRINTING);
     return true;
 
   case 0xE000:

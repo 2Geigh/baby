@@ -13,6 +13,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <time.h>
 
 void clearScreen(Chip8 *chip8, bool DEBUG_PRINTING) {
@@ -544,6 +545,20 @@ void jumpToAddressNNN_Plus_V0(const Instruction *instruction, Chip8 *chip8,
   }
 }
 
+void randomize_VX(const Instruction *instruction, Chip8 *chip8,
+                  const bool DEBUG_PRINTING) {
+  int X = (*instruction) & 0x0F00 >> 8;
+  int NN = (*instruction) & 0x00FF;
+
+  chip8->emulation.V[X] = rand() * 255;
+
+  if (DEBUG_PRINTING) {
+    (void)printf("0xCXNN: Set V[%d] to the result of a bitwise and operation "
+                 "on a random number (Typically: 0 to 255) and %d.)",
+                 X, NN);
+  }
+}
+
 bool DecodeAndExecute(const Instruction *instruction, Chip8 *chip8, int *key,
                       const SDL_Scancode keymap[16],
                       const bool DEBUG_PRINTING) {
@@ -608,6 +623,10 @@ bool DecodeAndExecute(const Instruction *instruction, Chip8 *chip8, int *key,
 
   case 0xB000:
     (void)jumpToAddressNNN_Plus_V0(instruction, chip8, DEBUG_PRINTING);
+    return true;
+
+  case 0xC000:
+    (void)randomize_VX(instruction, chip8, DEBUG_PRINTING);
     return true;
 
   case 0xD000:

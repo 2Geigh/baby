@@ -84,8 +84,7 @@ void InitializeInterpretter(Chip8 *chip8);
 
 void RenderDisplayBuffer(Chip8 *chip8, SDL_Renderer **renderer);
 
-void UpdateCounters(Chip8 *chip8, bool DEBUG_PRINTING,
-                    struct timespec *startTime_PC,
-                    struct timespec *pStartTime_Timers);
+void DecrementTimers(Chip8 *chip8, struct timespec *previousTime,
+                     bool DEBUG_PRINTING);
 
 #endif

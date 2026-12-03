@@ -96,3 +96,48 @@ void InitializeInterpretter(Chip8 *chip8) {
 
   chip8->emulation.screenRerenderDue = false;
 }
+
+void DecrementTimers(Chip8 *chip8, struct timespec *previousTime,
+                     bool DEBUG_PRINTING) {
+
+  struct timespec now;
+  if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+    Panic("Could not get current time");
+  };
+
+  struct timespec ellapsed = {
+      .tv_sec = (now.tv_sec - previousTime->tv_sec),
+      .tv_nsec = (now.tv_nsec - previousTime->tv_nsec),
+  };
+  unsigned long ellapsed_ns = ellapsed.tv_nsec + (ellapsed.tv_sec * 1e9);
+
+  int timer_decrement_rate_Hz = 60;
+  double timer_period_ns = (1.0f / timer_decrement_rate_Hz) * 1e9;
+
+  unsigned long amount_to_decrement_s =
+      ((ellapsed_ns * 1e9) / (timer_period_ns * 1e9));
+  bool isReadyToDecrement = timer_period_ns < ellapsed_ns;
+
+  if (DEBUG_PRINTING) {
+    printf("delay_timer: %d\n", chip8->emulation.delay_timer);
+    printf("sound_timer: %d\n", chip8->emulation.sound_timer);
+  }
+
+  if (!isReadyToDecrement) {
+    return;
+  }
+
+  if (chip8->emulation.delay_timer <= 0) {
+    chip8->emulation.delay_timer = 60;
+  } else {
+    chip8->emulation.delay_timer -= amount_to_decrement_s;
+  }
+
+  if (chip8->emulation.sound_timer <= 0) {
+    chip8->emulation.sound_timer = 60;
+  } else {
+    chip8->emulation.sound_timer -= amount_to_decrement_s;
+  }
+
+  *previousTime = now;
+}

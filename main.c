@@ -63,7 +63,8 @@ int main(int argc, char *argv[]) {
   if (clock_gettime(CLOCK_MONOTONIC, &startTime) != 0) {
     Panic("Get current time failed");
   }
-  struct timespec previousTime = startTime;
+  struct timespec previousTime_PC = startTime;
+  struct timespec previousTime_Timers = startTime;
 
   bool isRunning = true;
   while (isRunning) {
@@ -86,7 +87,7 @@ int main(int argc, char *argv[]) {
       printf("program counter: %d\n", chip8.emulation.program_counter);
     }
 
-    Instruction instruction = Fetch(&chip8, &previousTime);
+    Instruction instruction = Fetch(&chip8, &previousTime_PC);
     if (DEBUG_PRINTING) {
       printf("instruction: %04X\n", instruction);
     }
@@ -97,6 +98,8 @@ int main(int argc, char *argv[]) {
                "failed to decode and execute instruction %04X", instruction);
       Panic(panic_message_buffer);
     }
+
+    DecrementTimers(&chip8, &previousTime_Timers, DEBUG_PRINTING);
 
     if (chip8.emulation.screenRerenderDue) {
       RenderDisplayBuffer(&chip8, &renderer);

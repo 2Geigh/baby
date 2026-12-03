@@ -20,14 +20,14 @@ void clearScreen(Chip8 *chip8, bool DEBUG_PRINTING) {
     chip8->emulation.displayBufferRows[i] = 0;
   }
   if (DEBUG_PRINTING) {
-    printf("0x00E0: Clear screen\n");
+    (void)printf("0x00E0: Clear screen\n");
   }
   chip8->emulation.screenRerenderDue = true;
 }
 
 void returnFromSubroutine(Chip8 *chip8, bool DEBUG_PRINTING) {
   if (DEBUG_PRINTING) {
-    printf("0x00E0: return from subroutine\n");
+    (void)printf("0x00E0: return from subroutine\n");
   }
 
   // pop
@@ -45,7 +45,7 @@ void jumpToAddressNNN(const Instruction *instruction, Chip8 *chip8,
   chip8->emulation.program_counter = destination_address;
 
   if (DEBUG_PRINTING) {
-    printf("0x1NNN: jump to address %d\n", destination_address);
+    (void)printf("0x1NNN: jump to address %d\n", destination_address);
   }
 }
 
@@ -55,7 +55,7 @@ void callSubroutineAtNNN(const Instruction *instruction, Chip8 *chip8,
       chip8->emulation.stack_pointer + 1 > &(chip8->emulation.stack[0]) + 15;
 
   if (stackOverflow) {
-    Panic("stack oveflow");
+    (void)Panic("stack oveflow");
   }
 
   *(chip8->emulation.stack_pointer + 1) = chip8->emulation.program_counter;
@@ -64,8 +64,8 @@ void callSubroutineAtNNN(const Instruction *instruction, Chip8 *chip8,
   chip8->emulation.program_counter = (*instruction) & 0x0FFF;
 
   if (DEBUG_PRINTING) {
-    printf("0x2NNN: call a subroutine at address %d\n",
-           chip8->emulation.program_counter);
+    (void)printf("0x2NNN: call a subroutine at address %d\n",
+                 chip8->emulation.program_counter);
   }
 }
 
@@ -79,8 +79,8 @@ void skipNextInstIf_VX_Equals_NN(const Instruction *instruction, Chip8 *chip8,
   }
 
   if (DEBUG_PRINTING) {
-    printf("0x3XNN: Skips the next instruction if V[%d] (%d) equals %d\n", i,
-           chip8->emulation.V[i], NN);
+    (void)printf("0x3XNN: Skips the next instruction if V[%d] (%d) equals %d\n",
+                 i, chip8->emulation.V[i], NN);
   }
 }
 
@@ -94,8 +94,8 @@ void skipNextInstIf_VX_NotEquals_NN(const Instruction *instruction,
   }
 
   if (DEBUG_PRINTING) {
-    printf("0x9XNN: Skips the next instruction if V[%d] (%d) != %d\n", x,
-           chip8->emulation.V[x], NN);
+    (void)printf("0x9XNN: Skips the next instruction if V[%d] (%d) != %d\n", x,
+                 chip8->emulation.V[x], NN);
   }
 }
 
@@ -109,9 +109,10 @@ void skipNextInstIf_VX_Equals_VY(const Instruction *instruction, Chip8 *chip8,
   }
 
   if (DEBUG_PRINTING) {
-    printf("0x5XY0: Skips the next instruction if V[%d] (%d) equals V[%d] "
-           "(%d)\n",
-           x, chip8->emulation.V[x], chip8->emulation.V[y], y);
+    (void)printf(
+        "0x5XY0: Skips the next instruction if V[%d] (%d) equals V[%d] "
+        "(%d)\n",
+        x, chip8->emulation.V[x], chip8->emulation.V[y], y);
   }
 }
 
@@ -125,9 +126,9 @@ void skipNextInstIf_VX_NotEquals_VY(const Instruction *instruction,
   }
 
   if (DEBUG_PRINTING) {
-    printf("0x5XY0: Skips the next instruction if V[%d] (%d) != V[%d] "
-           "(%d)\n",
-           x, chip8->emulation.V[x], chip8->emulation.V[y], y);
+    (void)printf("0x5XY0: Skips the next instruction if V[%d] (%d) != V[%d] "
+                 "(%d)\n",
+                 x, chip8->emulation.V[x], chip8->emulation.V[y], y);
   }
 }
 
@@ -181,13 +182,14 @@ void drawSpriteAtXY(const Instruction *instruction, Chip8 *chip8,
         collision = true;
       }
 
-      if (DEBUG_PRINTING) {
-        printf("DXYN=%04X I=%03X Vx=%d Vy=%d row=%d sprite=%d "
-               "p=%d bit=%d screen=(%d,%d)\n",
-               *instruction, chip8->emulation.I, sprite.x, sprite.y, row,
-               (int)sprite.rowToDraw.data, pixel, (int)(pixelToDraw >> bit),
-               sprite.x + pixel, sprite.y + row);
-      }
+      // if (DEBUG_PRINTING) {
+      //   (void)printf("DXYN=%04X I=%03X Vx=%d Vy=%d row=%d sprite=%d "
+      //                "p=%d bit=%d screen=(%d,%d)\n",
+      //                *instruction, chip8->emulation.I, sprite.x, sprite.y,
+      //                row, (int)sprite.rowToDraw.data, pixel,
+      //                (int)(pixelToDraw >> bit), sprite.x + pixel,
+      //                sprite.y + row);
+      // }
     }
   }
 
@@ -199,14 +201,12 @@ void drawSpriteAtXY(const Instruction *instruction, Chip8 *chip8,
 
   chip8->emulation.screenRerenderDue = true;
 
-  // if (DEBUG_PRINTING) {
-  //   printf("0xDXYN: draw sprite at coordinate (V[%d] = %d, V[%d] = %d)
-  //   that's
-  //   "
-  //          "%d pixels tall\n",
-  //          *instruction & 0x0F00, sprite.x, *instruction & 0x00F0,
-  //          sprite.y, sprite.height);
-  // }
+  if (DEBUG_PRINTING) {
+    (void)printf("0xDXYN: draw sprite at coordinate (V[%d] = %d, V[%d] = %d) "
+                 "that's %d pixels tall\n",
+                 *instruction & 0x0F00, sprite.x, *instruction & 0x00F0,
+                 sprite.y, sprite.height);
+  }
 }
 
 void skipIfKeyIsPressed(const Instruction *instruction, Chip8 *chip8,
@@ -222,10 +222,11 @@ void skipIfKeyIsPressed(const Instruction *instruction, Chip8 *chip8,
   }
 
   if (DEBUG_PRINTING) {
-    printf("EX9E: Skips the next instruction if the key stored in V[%d] "
-           "(only consider the lowest nibble) is pressed (usually the next "
-           "instruction is a jump to skip a code block).\n",
-           x);
+    (void)printf(
+        "EX9E: Skips the next instruction if the key stored in V[%d] "
+        "(only consider the lowest nibble) is pressed (usually the next "
+        "instruction is a jump to skip a code block).\n",
+        x);
   }
 }
 
@@ -242,10 +243,11 @@ void skipIfKeyIsNotPressed(const Instruction *instruction, Chip8 *chip8,
   }
 
   if (DEBUG_PRINTING) {
-    printf("EXA1: Skips the next instruction if the key stored in V[%d] (only "
-           "consider the lowest nibble) is NOT pressed (usually the next "
-           "instruction is a jump to skip a code block).\n ",
-           x);
+    (void)printf(
+        "EXA1: Skips the next instruction if the key stored in V[%d] (only "
+        "consider the lowest nibble) is NOT pressed (usually the next "
+        "instruction is a jump to skip a code block).\n ",
+        x);
   }
 }
 
@@ -257,7 +259,7 @@ void storeNN_In_VX(const Instruction *instruction, Chip8 *chip8,
   chip8->emulation.V[i] = value;
 
   if (DEBUG_PRINTING) {
-    printf("0x6XNN: set V[%d] = %d\n", i, value);
+    (void)printf("0x6XNN: set V[%d] = %d\n", i, value);
   }
 }
 
@@ -271,7 +273,7 @@ bool registerArithmetic(const Instruction *instruction, Chip8 *chip8,
   case 0x8000:
     chip8->emulation.V[x] = chip8->emulation.V[y];
     if (DEBUG_PRINTING) {
-      printf("0x8XY0: set V[%d] = V[%d]\n", x, y);
+      (void)printf("0x8XY0: set V[%d] = V[%d]\n", x, y);
     }
     return true;
 
@@ -279,7 +281,7 @@ bool registerArithmetic(const Instruction *instruction, Chip8 *chip8,
     chip8->emulation.V[x] |= chip8->emulation.V[y];
     // chip8->emulation.V[0xF] = 0; // Added for legacy CHIP-8 compatibilty
     if (DEBUG_PRINTING) {
-      printf("0x8XY1: set V[%d] |= V[%d]\n", x, y);
+      (void)printf("0x8XY1: set V[%d] |= V[%d]\n", x, y);
     }
     return true;
 
@@ -287,14 +289,14 @@ bool registerArithmetic(const Instruction *instruction, Chip8 *chip8,
     chip8->emulation.V[x] &= chip8->emulation.V[y];
     // chip8->emulation.V[0xF] = 0; // Added for legacy CHIP-8 compatibilty
     if (DEBUG_PRINTING) {
-      printf("0x8XY2: set V[%d] &= V[%d]\n", x, y);
+      (void)printf("0x8XY2: set V[%d] &= V[%d]\n", x, y);
     }
     return true;
 
   case 0x8003:
     chip8->emulation.V[x] ^= chip8->emulation.V[y];
     if (DEBUG_PRINTING) {
-      printf("0x8XY3: set V[%d] ^= V[%d]\n", x, y);
+      (void)printf("0x8XY3: set V[%d] ^= V[%d]\n", x, y);
     }
     return true;
 
@@ -309,7 +311,7 @@ bool registerArithmetic(const Instruction *instruction, Chip8 *chip8,
     }
 
     if (DEBUG_PRINTING) {
-      printf("0x8XY4: set V[%d] += V[%d]\n", x, y);
+      (void)printf("0x8XY4: set V[%d] += V[%d]\n", x, y);
     }
     return true;
   }
@@ -325,7 +327,7 @@ bool registerArithmetic(const Instruction *instruction, Chip8 *chip8,
     }
 
     if (DEBUG_PRINTING) {
-      printf("0x8XY5: set V[%d] -= V[%d]\n", x, y);
+      (void)printf("0x8XY5: set V[%d] -= V[%d]\n", x, y);
     }
     return true;
   }
@@ -338,7 +340,7 @@ bool registerArithmetic(const Instruction *instruction, Chip8 *chip8,
     chip8->emulation.V[15] = shifted_out;
 
     if (DEBUG_PRINTING) {
-      printf("0x8XY6: set V[%d] >>= V[%d]\n", x, y);
+      (void)printf("0x8XY6: set V[%d] >>= V[%d]\n", x, y);
     }
     return true;
   }
@@ -355,7 +357,7 @@ bool registerArithmetic(const Instruction *instruction, Chip8 *chip8,
     }
 
     if (DEBUG_PRINTING) {
-      printf("0x8XY7: set V[%d] = V[%d] - V[%d]\n", x, y, x);
+      (void)printf("0x8XY7: set V[%d] = V[%d] - V[%d]\n", x, y, x);
     }
     return true;
   }
@@ -368,7 +370,7 @@ bool registerArithmetic(const Instruction *instruction, Chip8 *chip8,
     chip8->emulation.V[15] = shifted_out;
 
     if (DEBUG_PRINTING) {
-      printf("0x8XYE: set V[%d] <<= 1\n", x);
+      (void)printf("0x8XYE: set V[%d] <<= 1\n", x);
     }
     return true;
   }
@@ -459,16 +461,17 @@ bool miscellaneousOperations(const Instruction *instruction, Chip8 *chip8,
   case 0xF029:
     chip8->emulation.V[x] = chip8->emulation.delay_timer;
     if (DEBUG_PRINTING) {
-      printf("0xFX29: Set V[%d] to the value of the delay timer\n", x);
+      (void)printf("0xFX29: Set V[%d] to the value of the delay timer\n", x);
     }
     return true;
 
   case 0xF033:
     if (DEBUG_PRINTING) {
-      printf("0xFX33: Stores the binary-coded decimal representation of V[% "
-             "d], with the hundreds digit in memory at location in I, the tens "
-             "digit at location I+1, and the ones digit at location I+2.\n",
-             x);
+      (void)printf(
+          "0xFX33: Stores the binary-coded decimal representation of V[% "
+          "d], with the hundreds digit in memory at location in I, the tens "
+          "digit at location I+1, and the ones digit at location I+2.\n",
+          x);
     }
 
     int hundreds = chip8->emulation.V[x] / 100;
@@ -485,10 +488,11 @@ bool miscellaneousOperations(const Instruction *instruction, Chip8 *chip8,
       chip8->emulation.memory[(chip8->emulation.I) + i] = chip8->emulation.V[i];
     }
     if (DEBUG_PRINTING) {
-      printf("0xFX55: Stores from V[0] to V[%d] (inclusive) in memory, "
-             "starting at address I. The offset from I is increased by "
-             "1 for each value written, but I itself is left unmodified\n",
-             x);
+      (void)printf(
+          "0xFX55: Stores from V[0] to V[%d] (inclusive) in memory, "
+          "starting at address I. The offset from I is increased by "
+          "1 for each value written, but I itself is left unmodified\n",
+          x);
     }
     return true;
 
@@ -497,11 +501,12 @@ bool miscellaneousOperations(const Instruction *instruction, Chip8 *chip8,
       chip8->emulation.V[i] = chip8->emulation.memory[(chip8->emulation.I) + i];
     }
     if (DEBUG_PRINTING) {
-      printf("0xFX65: Fills from V[0] to V[%d] (inclusive) with values from "
-             "memory, starting at address I. The offset from I is increased "
-             "by 1 "
-             "for each value read, but I itself is left unmodified.\n",
-             x);
+      (void)printf(
+          "0xFX65: Fills from V[0] to V[%d] (inclusive) with values from "
+          "memory, starting at address I. The offset from I is increased "
+          "by 1 "
+          "for each value read, but I itself is left unmodified.\n",
+          x);
     }
     return true;
 
@@ -515,11 +520,11 @@ bool checkKeyInput(const Instruction *instruction, Chip8 *chip8,
   switch ((*instruction) & 0xF0FF) {
 
   case 0xE09E:
-    skipIfKeyIsPressed(instruction, chip8, keymap, DEBUG_PRINTING);
+    (void)skipIfKeyIsPressed(instruction, chip8, keymap, DEBUG_PRINTING);
     return true;
 
   case 0xE0A1:
-    skipIfKeyIsNotPressed(instruction, chip8, keymap, DEBUG_PRINTING);
+    (void)skipIfKeyIsNotPressed(instruction, chip8, keymap, DEBUG_PRINTING);
     return true;
 
   default:
@@ -534,7 +539,8 @@ void jumpToAddressNNN_Plus_V0(const Instruction *instruction, Chip8 *chip8,
   chip8->emulation.program_counter = chip8->emulation.V[0] + NNN;
 
   if (DEBUG_PRINTING) {
-    printf("0xBNNN: Set PC = V[0] (%d) + NNN (%d)", chip8->emulation.V[0], NNN);
+    (void)printf("0xBNNN: Set PC = V[0] (%d) + NNN (%d)", chip8->emulation.V[0],
+                 NNN);
   }
 }
 
@@ -605,7 +611,7 @@ bool DecodeAndExecute(const Instruction *instruction, Chip8 *chip8, int *key,
     return true;
 
   case 0xD000:
-    drawSpriteAtXY(instruction, chip8, DEBUG_PRINTING);
+    (void)drawSpriteAtXY(instruction, chip8, DEBUG_PRINTING);
     return true;
 
   case 0xE000:
@@ -626,7 +632,7 @@ bool DecodeAndExecute(const Instruction *instruction, Chip8 *chip8, int *key,
 Instruction Fetch(Chip8 *chip8, struct timespec *previousTime) {
   struct timespec now;
   if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
-    Panic("Get current time failed");
+    (void)Panic("Get current time failed");
   }
 
   struct timespec ellapsed = {
@@ -640,7 +646,7 @@ Instruction Fetch(Chip8 *chip8, struct timespec *previousTime) {
       clockPeriod_ns - (ellapsed.tv_nsec + (ellapsed.tv_sec * 1e9));
 
   if (timeToWait_ns > 0) {
-    SDL_DelayPrecise(timeToWait_ns);
+    (void)SDL_DelayPrecise(timeToWait_ns);
   }
 
   int memoryElementLength =
@@ -651,9 +657,10 @@ Instruction Fetch(Chip8 *chip8, struct timespec *previousTime) {
       (chip8->emulation.program_counter + 1 > memoryElementLength);
 
   if (isOutOfBounds) {
-    fprintf(stderr, "program is attempting to reach beyond allocated memory "
-                    "bounds: exited to prevent a segmentation fault");
-    exit(1);
+    (void)fprintf(stderr,
+                  "program is attempting to reach beyond allocated memory "
+                  "bounds: exited to prevent a segmentation fault");
+    (void)exit(1);
   }
 
   uint8_t byte1 = chip8->emulation.memory[chip8->emulation.program_counter];

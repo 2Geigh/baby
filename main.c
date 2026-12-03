@@ -1,3 +1,6 @@
+#define _POSIX_C_SOURCE                                                        \
+  199309L // POSIX 1993.1b to get access to monotonic clock functions
+
 #include "src/chip8.h"
 #include "src/helpers.h"
 #include "src/instructions.h"
@@ -17,6 +20,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <sys/types.h>
+#include <time.h>
 
 #if CHAR_BIT != 8
 #error "This program requires 8-bit bytes"
@@ -25,6 +29,7 @@
 #define DEBUG_PRINTING true
 
 int main(int argc, char *argv[]) {
+
   char panic_message_buffer[256];
 
   if (argc != 2) {
@@ -39,7 +44,7 @@ int main(int argc, char *argv[]) {
   Chip8 chip8 = {0};
   InitializeInterpretter(&chip8);
 
-  bool ok = LoadCartridge(argv[1], &chip8);
+  bool ok = LoadCartridge(argv[1], &chip8, DEBUG_PRINTING);
   if (!ok) {
     snprintf(panic_message_buffer, sizeof(panic_message_buffer),
              "failed to load program %s\n", argv[0]);
@@ -54,35 +59,36 @@ int main(int argc, char *argv[]) {
     Panic(SDL_GetError());
   }
 
-  SDL_SetRenderDrawColor(renderer, chip8.machine.screen.off_color.red,
-                         chip8.machine.screen.off_color.green,
-                         chip8.machine.screen.off_color.blue, 1);
-  SDL_RenderClear(renderer);
+  struct timespec startTime;
+  if (clock_gettime(CLOCK_MONOTONIC, &startTime) != 0) {
+    Panic("Get current time failed");
+  }
+  struct timespec previousTime = startTime;
 
-  bool running = true;
-  while (running) {
+  bool isRunning = true;
+  while (isRunning) {
+
     int key = 0;
-    if (DEBUG_PRINTING) {
-      // printf("\n\n");
-    }
-
     // This nested while loop is non-blocking
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
       switch (event.type) {
       case SDL_EVENT_QUIT:
-        running = false;
+        isRunning = false;
         break;
       case SDL_EVENT_KEY_DOWN:
         key = event.key.scancode;
       }
     }
 
-    Instruction instruction = Fetch(&chip8);
     if (DEBUG_PRINTING) {
       printf("\n");
-      printf("instruction: %04X\n", instruction);
       printf("program counter: %d\n", chip8.emulation.program_counter);
+    }
+
+    Instruction instruction = Fetch(&chip8, &previousTime);
+    if (DEBUG_PRINTING) {
+      printf("instruction: %04X\n", instruction);
     }
 
     ok = DecodeAndExecute(&instruction, &chip8, &key, Keymap, DEBUG_PRINTING);
@@ -97,9 +103,6 @@ int main(int argc, char *argv[]) {
       SDL_RenderPresent(renderer);
       chip8.emulation.screenRerenderDue = false;
     }
-
-    SDL_Delay(chip8.machine.delta_time * 1000);
-    UpdateTimers(&chip8);
   }
 
   SDL_Quit();

@@ -12,6 +12,6 @@
 bool DecodeAndExecute(Instruction *instruction, Chip8 *chip8, int *key,
                       const SDL_Scancode keymap[16], bool DEBUG_PRINTING);
 
-Instruction Fetch(Chip8 *chip8);
+Instruction Fetch(Chip8 *chip8, struct timespec *previousTime);
 
 #endif

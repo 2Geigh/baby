@@ -41,6 +41,11 @@ bool Initialize_SDL_context(char *title, char *version, char *identifier,
                                    chip8->machine.screen.height_px,
                                    SDL_LOGICAL_PRESENTATION_STRETCH);
 
+  SDL_SetRenderDrawColor(*renderer, chip8->machine.screen.off_color.red,
+                         chip8->machine.screen.off_color.green,
+                         chip8->machine.screen.off_color.blue, 1);
+
+  SDL_RenderClear(*renderer);
   return true;
 }
 

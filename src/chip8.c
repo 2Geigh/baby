@@ -1,8 +1,14 @@
+#include "helpers.h"
+#include <bits/time.h>
+#define _POSIX_C_SOURCE                                                        \
+  199309L // POSIX 1993.1b to get access to monotonic clock functions
+
 #include "chip8.h"
 #include <SDL3/SDL_render.h>
 #include <SDL3/SDL_scancode.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <time.h>
 
 const uint8_t SCREEN_WIDTH_PIXELS = 64;
 const uint8_t SCREEN_HEIGHT_PIXELS = 32;
@@ -42,7 +48,7 @@ void RenderDisplayBuffer(Chip8 *chip8, SDL_Renderer **renderer) {
   }
 }
 
-bool LoadCartridge(char *filename, Chip8 *chip8) {
+bool LoadCartridge(char *filename, Chip8 *chip8, bool DEBUG_PRINTING) {
 
   FILE *pFile = fopen(filename, "rb"); // r for read, b for binary
 
@@ -57,27 +63,17 @@ bool LoadCartridge(char *filename, Chip8 *chip8) {
             sizeof(chip8->emulation.memory) - chip8->emulation.rom_start_index,
             pFile);
 
-  printf("Loaded program %s (%d bytes)\n", filename, (int)bytes_read);
+  if (DEBUG_PRINTING) {
+    printf("Loaded program %s (%d bytes)\n", filename, (int)bytes_read);
+  }
 
   fclose(pFile);
+  struct timespec startTime_PC;
+  if (clock_gettime(CLOCK_MONOTONIC, &startTime_PC) != 0) {
+    Panic("Get current time failed");
+  }
 
   return true;
-}
-
-void UpdateTimers(Chip8 *chip8) {
-  if (chip8->emulation.delay_timer <= 0) {
-    chip8->emulation.delay_timer = 60;
-  } else {
-    chip8->emulation.delay_timer -= 1;
-  }
-  printf("delay timer: %d\n", chip8->emulation.delay_timer);
-
-  if (chip8->emulation.sound_timer <= 0) {
-    chip8->emulation.sound_timer = 60;
-  } else {
-    chip8->emulation.sound_timer -= 1;
-  }
-  printf("audio timer: %d\n", chip8->emulation.sound_timer);
 }
 
 void InitializeInterpretter(Chip8 *chip8) {
@@ -96,8 +92,7 @@ void InitializeInterpretter(Chip8 *chip8) {
   (chip8->machine.screen.off_color) = off_color;
   (chip8->machine.screen.on_color) = on_color;
 
-  (chip8->machine.fps) = 60;
-  (chip8->machine.delta_time) = 1.0f / chip8->machine.fps;
+  (chip8->machine.clock_rate_Hz) = 700;
 
   chip8->emulation.screenRerenderDue = false;
 }

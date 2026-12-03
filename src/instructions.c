@@ -6,10 +6,14 @@
 #include "chip8.h"
 #include "helpers.h"
 #include <SDL3/SDL_scancode.h>
+#include <SDL3/SDL_timer.h>
+#include <SDL3/SDL_tray.h>
+#include <bits/time.h>
 #include <limits.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <time.h>
 
 void clearScreen(Chip8 *chip8, bool DEBUG_PRINTING) {
   for (int i = 0; i < 32; i++) {
@@ -90,7 +94,7 @@ void skipNextInstIf_VX_NotEquals_NN(const Instruction *instruction,
   }
 
   if (DEBUG_PRINTING) {
-    printf("0x9XY0: Skips the next instruction if V[%d] (%d) != %d\n", x,
+    printf("0x9XNN: Skips the next instruction if V[%d] (%d) != %d\n", x,
            chip8->emulation.V[x], NN);
   }
 }
@@ -273,6 +277,7 @@ bool registerArithmetic(const Instruction *instruction, Chip8 *chip8,
 
   case 0x8001:
     chip8->emulation.V[x] |= chip8->emulation.V[y];
+    // chip8->emulation.V[0xF] = 0; // Added for legacy CHIP-8 compatibilty
     if (DEBUG_PRINTING) {
       printf("0x8XY1: set V[%d] |= V[%d]\n", x, y);
     }
@@ -280,6 +285,7 @@ bool registerArithmetic(const Instruction *instruction, Chip8 *chip8,
 
   case 0x8002:
     chip8->emulation.V[x] &= chip8->emulation.V[y];
+    // chip8->emulation.V[0xF] = 0; // Added for legacy CHIP-8 compatibilty
     if (DEBUG_PRINTING) {
       printf("0x8XY2: set V[%d] &= V[%d]\n", x, y);
     }
@@ -417,9 +423,8 @@ bool miscellaneousOperations(const Instruction *instruction, Chip8 *chip8,
   case 0xF00A:
     if (DEBUG_PRINTING) {
       printf("FX0A: A key press is awaited, and then stored in V[%d] (%d) "
-             "(blocking "
-             "operation, all instruction halted until next key event, delay "
-             "and sound timers should continue processing).\n",
+             "(blocking operation, all instruction halted until next key "
+             "event, delay and sound timers should continue processing).\n",
              x, *key);
     }
     if (key) {
@@ -537,11 +542,6 @@ bool DecodeAndExecute(const Instruction *instruction, Chip8 *chip8, int *key,
                       const SDL_Scancode keymap[16],
                       const bool DEBUG_PRINTING) {
 
-  /*
-   * Primary referenced documentation for this function:
-   * https://wojlin.github.io/js-chip8/docs.html#instructions
-   */
-
   switch (*instruction) {
 
   case 0x00E0:
@@ -623,7 +623,26 @@ bool DecodeAndExecute(const Instruction *instruction, Chip8 *chip8, int *key,
   }
 }
 
-Instruction Fetch(Chip8 *chip8) {
+Instruction Fetch(Chip8 *chip8, struct timespec *previousTime) {
+  struct timespec now;
+  if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+    Panic("Get current time failed");
+  }
+
+  struct timespec ellapsed = {
+      .tv_sec = now.tv_sec - previousTime->tv_sec,
+      .tv_nsec = now.tv_nsec - previousTime->tv_nsec,
+  };
+
+  unsigned long clockPeriod_ns = (1.0f / chip8->machine.clock_rate_Hz) * 1e9;
+
+  unsigned long timeToWait_ns =
+      clockPeriod_ns - (ellapsed.tv_nsec + (ellapsed.tv_sec * 1e9));
+
+  if (timeToWait_ns > 0) {
+    SDL_DelayPrecise(timeToWait_ns);
+  }
+
   int memoryElementLength =
       sizeof(chip8->emulation.memory) / sizeof(chip8->emulation.memory[0]);
 
@@ -645,6 +664,8 @@ Instruction Fetch(Chip8 *chip8) {
   instruction = (instruction << 8) | byte2;
 
   chip8->emulation.program_counter += 2;
+
+  *previousTime = now;
 
   return instruction;
 }

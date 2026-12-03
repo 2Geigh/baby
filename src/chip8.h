@@ -1,9 +1,13 @@
+#define _POSIX_C_SOURCE                                                        \
+  199309L // POSIX 1993.1b to get access to monotonic clock functions
+
 #ifndef CHIP8_H
 #define CHIP8_H
 
 #include <SDL3/SDL_render.h>
 #include <SDL3/SDL_scancode.h>
 #include <stdint.h>
+#include <time.h>
 
 extern const uint8_t SCREEN_WIDTH_PIXELS;
 extern const uint8_t SCREEN_HEIGHT_PIXELS;
@@ -26,8 +30,7 @@ typedef struct screen {
 } screen;
 
 typedef struct hardware {
-  int fps;
-  int delta_time;
+  int clock_rate_Hz;
   screen screen;
 } hardware;
 
@@ -75,12 +78,14 @@ typedef struct Chip8 {
   hardware machine;
 } Chip8;
 
-bool LoadCartridge(char *filename, Chip8 *chip8);
+bool LoadCartridge(char *filename, Chip8 *chip8, bool DEBUG_PRINTING);
 
 void InitializeInterpretter(Chip8 *chip8);
 
 void RenderDisplayBuffer(Chip8 *chip8, SDL_Renderer **renderer);
 
-void UpdateTimers(Chip8 *chip8);
+void UpdateCounters(Chip8 *chip8, bool DEBUG_PRINTING,
+                    struct timespec *startTime_PC,
+                    struct timespec *pStartTime_Timers);
 
 #endif

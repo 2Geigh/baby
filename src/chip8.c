@@ -1,4 +1,6 @@
 #include "helpers.h"
+#include <SDL3/SDL_audio.h>
+#include <SDL3/SDL_stdinc.h>
 #include <bits/time.h>
 #define _POSIX_C_SOURCE                                                        \
   199309L // POSIX 1993.1b to get access to monotonic clock functions

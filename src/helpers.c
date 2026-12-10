@@ -2,8 +2,11 @@
 #define HELPERS_H
 
 #include "chip8.h"
+#include <SDL3/SDL_audio.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_log.h>
+#include <SDL3/SDL_render.h>
+#include <SDL3/SDL_video.h>
 #include <stdlib.h>
 
 void Panic(const char *message) {
@@ -11,19 +14,25 @@ void Panic(const char *message) {
   abort();
 }
 
-bool Initialize_SDL_context(char *title, char *version, char *identifier,
-                            Chip8 *chip8, SDL_Window **window,
-                            SDL_Renderer **renderer) {
-  bool ok = SDL_SetAppMetadata(title, version, identifier);
-  if (!ok) {
+bool initializeAudio(SDL_AudioSpec *audioSpec, SDL_AudioStream **stream) {
+  audioSpec->channels = 1;
+  audioSpec->format = SDL_AUDIO_F32;
+  audioSpec->freq = NOTE;
+  *stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
+                                      audioSpec, NULL, NULL);
+  if (!(*stream)) {
+    SDL_Log("Couldn't create audio stream: %s", SDL_GetError());
     return false;
   }
 
-  ok = SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO | SDL_INIT_EVENTS);
-  if (!ok) {
-    return false;
-  }
+  // SDL_OpenAudioDeviceStream starts the device paused.
+  (void)SDL_ResumeAudioStreamDevice(*stream);
 
+  return true;
+}
+
+bool initializeGraphics(SDL_Window **window, Chip8 *chip8,
+                        SDL_Renderer **renderer, char *title) {
   int scale_multiplier = 15;
   *window = SDL_CreateWindow(
       title, chip8->machine.screen.width_px * scale_multiplier,
@@ -37,13 +46,44 @@ bool Initialize_SDL_context(char *title, char *version, char *identifier,
     return false;
   }
 
-  SDL_SetRenderLogicalPresentation(*renderer, chip8->machine.screen.width_px,
-                                   chip8->machine.screen.height_px,
-                                   SDL_LOGICAL_PRESENTATION_STRETCH);
+  if (!SDL_SetRenderLogicalPresentation(
+          *renderer, chip8->machine.screen.width_px,
+          chip8->machine.screen.height_px, SDL_LOGICAL_PRESENTATION_STRETCH)) {
+    return false;
+  }
 
-  SDL_SetRenderDrawColor(*renderer, chip8->machine.screen.off_color.red,
-                         chip8->machine.screen.off_color.green,
-                         chip8->machine.screen.off_color.blue, 1);
+  if (!SDL_SetRenderDrawColor(*renderer, chip8->machine.screen.off_color.red,
+                              chip8->machine.screen.off_color.green,
+                              chip8->machine.screen.off_color.blue, 1)) {
+    return false;
+  }
+
+  if (!SDL_RenderClear(*renderer)) {
+    return false;
+  }
+
+  return true;
+}
+
+bool Initialize_SDL_context(char *title, char *version, char *identifier,
+                            Chip8 *chip8, SDL_Window **window,
+                            SDL_Renderer **renderer, SDL_AudioSpec *audioSpec,
+                            SDL_AudioStream **stream) {
+  if (!SDL_SetAppMetadata(title, version, identifier)) {
+    return false;
+  }
+
+  if (!SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
+    return false;
+  }
+
+  if (!initializeAudio(audioSpec, stream)) {
+    return false;
+  }
+
+  if (!initializeGraphics(window, chip8, renderer, title)) {
+    return false;
+  }
 
   SDL_RenderClear(*renderer);
   return true;

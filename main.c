@@ -6,6 +6,7 @@
 #include "src/instructions.h"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_assert.h>
+#include <SDL3/SDL_audio.h>
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_init.h>
@@ -33,35 +34,38 @@ int main(int argc, char *argv[]) {
   char panic_message_buffer[256];
 
   if (argc != 2) {
-    snprintf(
+    (void)snprintf(
         panic_message_buffer, sizeof(panic_message_buffer),
         "Usage: %s <file.c8> OR %s <file.8o>\n",
         // The calling of the binary itself is considered the first argument
         argv[0], argv[0]);
-    Panic(panic_message_buffer);
+    (void)Panic(panic_message_buffer);
   }
 
   Chip8 chip8 = {0};
-  InitializeInterpretter(&chip8);
+  (void)InitializeInterpretter(&chip8);
 
   bool ok = LoadCartridge(argv[1], &chip8, DEBUG_PRINTING);
   if (!ok) {
-    snprintf(panic_message_buffer, sizeof(panic_message_buffer),
-             "failed to load program %s\n", argv[0]);
-    Panic(panic_message_buffer);
+    (void)snprintf(panic_message_buffer, sizeof(panic_message_buffer),
+                   "failed to load program %s\n", argv[0]);
+    (void)Panic(panic_message_buffer);
   }
 
-  SDL_Window *window;
-  SDL_Renderer *renderer;
+  SDL_AudioSpec audioSpec;
+  SDL_AudioStream *stream = NULL;
+  SDL_Renderer *renderer = NULL;
+  SDL_Window *window = NULL;
   ok = Initialize_SDL_context("Baby! Chip-8 Interpretter", "1.0-SNAPSHOT",
-                              "me.nktg.baby", &chip8, &window, &renderer);
+                              "me.nktg.baby", &chip8, &window, &renderer,
+                              &audioSpec, &stream);
   if (!ok) {
-    Panic(SDL_GetError());
+    (void)Panic(SDL_GetError());
   }
 
   struct timespec startTime;
   if (clock_gettime(CLOCK_MONOTONIC, &startTime) != 0) {
-    Panic("Get current time failed");
+    (void)Panic("Get current time failed");
   }
   struct timespec previousTime_PC = startTime;
   struct timespec previousTime_Timers = startTime;
@@ -83,31 +87,34 @@ int main(int argc, char *argv[]) {
     }
 
     if (DEBUG_PRINTING) {
-      printf("\n");
-      printf("program counter: %d\n", chip8.emulation.program_counter);
+      (void)printf("\n");
+      (void)printf("program counter: %d\n", chip8.emulation.program_counter);
     }
 
+    if (!UpdateAudioStream(&audioFrequency_Hz, &stream, &chip8)) {
     Instruction instruction = Fetch(&chip8, &previousTime_PC);
     if (DEBUG_PRINTING) {
-      printf("instruction: %04X\n", instruction);
+      (void)printf("instruction: %04X\n", instruction);
     }
 
     ok = DecodeAndExecute(&instruction, &chip8, &key, Keymap, DEBUG_PRINTING);
     if (!ok) {
-      snprintf(panic_message_buffer, sizeof(panic_message_buffer),
-               "failed to decode and execute instruction %04X", instruction);
-      Panic(panic_message_buffer);
+      (void)snprintf(panic_message_buffer, sizeof(panic_message_buffer),
+                     "failed to decode and execute instruction %04X",
+                     instruction);
+      (void)Panic(panic_message_buffer);
     }
 
     DecrementTimers(&chip8, &previousTime_Timers, DEBUG_PRINTING);
 
     if (chip8.emulation.screenRerenderDue) {
-      RenderDisplayBuffer(&chip8, &renderer);
-      SDL_RenderPresent(renderer);
+      (void)RenderDisplayBuffer(&chip8, &renderer);
+      (void)SDL_RenderPresent(renderer);
       chip8.emulation.screenRerenderDue = false;
     }
   }
 
-  SDL_Quit();
+  (void)SDL_DestroyAudioStream(stream);
+  (void)SDL_Quit();
   return 0;
 }

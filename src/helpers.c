@@ -14,10 +14,12 @@ void Panic(const char *message) {
   abort();
 }
 
-bool initializeAudio(SDL_AudioSpec *audioSpec, SDL_AudioStream **stream) {
+bool initializeAudio(SDL_AudioSpec *audioSpec, SDL_AudioStream **stream,
+                     Chip8 *chip8) {
   audioSpec->channels = 1;
   audioSpec->format = SDL_AUDIO_F32;
-  audioSpec->freq = NOTE;
+  audioSpec->freq = chip8->machine.audioSynthesizer.frequency_Hz;
+
   *stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
                                       audioSpec, NULL, NULL);
   if (!(*stream)) {
@@ -77,7 +79,7 @@ bool Initialize_SDL_context(char *title, char *version, char *identifier,
     return false;
   }
 
-  if (!initializeAudio(audioSpec, stream)) {
+  if (!initializeAudio(audioSpec, stream, chip8)) {
     return false;
   }
 

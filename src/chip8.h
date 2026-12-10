@@ -29,7 +29,13 @@ typedef struct screen {
   uint8_t width_px;
 } screen;
 
+typedef struct {
+  float sample_rate_Hz;
+  float frequency_Hz;
+} audioSynthesizer;
+
 typedef struct hardware {
+  audioSynthesizer audioSynthesizer;
   int clock_rate_Hz;
   screen screen;
 } hardware;

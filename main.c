@@ -91,7 +91,7 @@ int main(int argc, char *argv[]) {
       (void)printf("program counter: %d\n", chip8.emulation.program_counter);
     }
 
-    if (!UpdateAudioStream(&audioFrequency_Hz, &stream, &chip8)) {
+    // if (!UpdateAudioStream(&audioFrequency_Hz, &stream, &chip8)) {
     Instruction instruction = Fetch(&chip8, &previousTime_PC);
     if (DEBUG_PRINTING) {
       (void)printf("instruction: %04X\n", instruction);

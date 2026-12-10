@@ -96,6 +96,9 @@ void InitializeInterpretter(Chip8 *chip8) {
 
   (chip8->machine.clock_rate_Hz) = 700;
 
+  chip8->machine.audioSynthesizer.sample_rate_Hz = chip8->machine.clock_rate_Hz;
+  chip8->machine.audioSynthesizer.frequency_Hz = 440; // ~A4
+
   chip8->emulation.screenRerenderDue = false;
 }
 

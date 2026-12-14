@@ -13,9 +13,10 @@
       default = nixpkgs.legacyPackages.${system}.mkShell {
         packages = with nixpkgs.legacyPackages.${system}; [
           clang
+          emscripten
           gdb
           pkg-config
-          sdl3
+          sdl3 # for native builds only
         ];
 
         shellHook = ''

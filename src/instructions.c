@@ -11,7 +11,6 @@
 #include <SDL3/SDL_scancode.h>
 #include <SDL3/SDL_timer.h>
 #include <SDL3/SDL_tray.h>
-#include <bits/time.h>
 #include <limits.h>
 #include <stdbool.h>
 #include <stdint.h>

@@ -53,3 +53,6 @@ dkms.conf
 
 # debug information files
 *.dwo
+/dist/main.html
+/dist/main.js
+/dist/main.wasm

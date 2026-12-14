@@ -10,8 +10,17 @@
 #include <stdint.h>
 #include <time.h>
 
-extern const uint8_t SCREEN_WIDTH_PIXELS;
-extern const uint8_t SCREEN_HEIGHT_PIXELS;
+typedef struct {
+  uint8_t height_px;
+  uint8_t width_px;
+} dimensions_px;
+
+typedef struct {
+  dimensions_px High;
+  dimensions_px Low;
+} dimensionsOptions;
+
+extern const dimensionsOptions SCREEN_DIMENSIONS;
 
 extern const SDL_Scancode Keymap[16];
 
@@ -43,7 +52,7 @@ typedef struct hardware {
 
 typedef struct software {
   // 64 px wide / (8 pixels / 1 byte) * 32 rows = 256 bytes;
-  uint64_t displayBufferRows[32];
+  uint64_t *displayBufferRows;
 
   // each level stores the address that the CPU should return when finished with
   // a subroutine

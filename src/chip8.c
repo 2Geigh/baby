@@ -9,10 +9,21 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <sys/types.h>
 #include <time.h>
 
-const uint8_t SCREEN_WIDTH_PIXELS = 64;
-const uint8_t SCREEN_HEIGHT_PIXELS = 32;
+const dimensionsOptions SCREEN_DIMENSIONS = {
+    .Low =
+        {
+            .width_px = 64,
+            .height_px = 32,
+        },
+    .High =
+        {
+            .width_px = 128,
+            .height_px = 64,
+        },
+};
 
 const SDL_Scancode Keymap[16] = {
     SDL_SCANCODE_X, // CHIP-8 0
@@ -85,8 +96,8 @@ void InitializeInterpretter(Chip8 *chip8) {
   (chip8->emulation.rom_start_index) = (uint16_t)0x200;
   (chip8->emulation.program_counter) = chip8->emulation.rom_start_index;
 
-  (chip8->machine.screen.height_px) = 32;
-  (chip8->machine.screen.width_px) = 64;
+  (chip8->machine.screen.height_px) = SCREEN_DIMENSIONS.Low.height_px;
+  (chip8->machine.screen.width_px) = SCREEN_DIMENSIONS.Low.width_px;
 
   Color off_color = {.red = 0, .green = 0, .blue = 0};      // black
   Color on_color = {.red = 255, .green = 255, .blue = 255}; // white

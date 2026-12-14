@@ -1,122 +1,90 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState, type JSX } from "react";
+import "./App.css";
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [programsList, setProgramsList] = useState<string[]>([]);
+  const [gamesList, setGamesList] = useState<string[]>([
+    "Game 1",
+    "Game 2",
+    "Game 3",
+    "Game 4",
+    "Game 5",
+  ]);
+  const [testsList, setTestsList] = useState<string[]>([
+    "Test 1",
+    "Test 2",
+    "Test 3",
+    "Test 4",
+    "Test 5",
+  ]);
+
+  const [selectedProgramsType, setSelectedProgramsType] = useState<
+    "tests" | "games"
+  >("games");
+
+  useEffect(() => {
+    if (selectedProgramsType === "tests") {
+      setProgramsList(testsList);
+    } else {
+      setProgramsList(gamesList);
+    }
+  }, [selectedProgramsType, testsList, gamesList]);
+
+  const ProgramsListOptions: JSX.Element[] = programsList.map((program) => (
+    <option key={program} value={program}>
+      {program}
+    </option>
+  ));
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+    <main>
+      <h1>
+        <a href="https://upload.wikimedia.org/wikipedia/commons/0/0c/Tortoiseshell_cat_photo.jpg">
+          'Baby'
+        </a>{" "}
+        CHIP-8 Emulator
+      </h1>
+      <section id="emulationWindow" className="flex flex-row bg-amber-500">
+        <form
+          className="flex flex-col bg-amber-600"
+          onChange={(e) => {
+            setSelectedProgramsType(e.currentTarget.programsType.value);
+          }}
         >
-          Count is {count}
-        </button>
+          <h2>Select a program</h2>
+          <div className="flex flex-row">
+            <div>
+              <input
+                type="radio"
+                id="games"
+                value="games"
+                name="programsType"
+                defaultChecked
+              />
+              <label htmlFor="games">Games</label>
+            </div>
+            <div>
+              <input
+                type="radio"
+                id="tests"
+                value="tests"
+                name="programsType"
+              />
+              <label htmlFor="tests">Tests</label>
+            </div>
+          </div>
+          <select name="program" id="program">
+            {ProgramsListOptions}
+          </select>
+          <input type="submit" value="Load Program" />
+        </form>
       </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      <section
+        id="emulatorDisplay"
+        className="flex w-3xl h-2xl bg-black"
+      ></section>
+    </main>
+  );
 }
 
-export default App
+export default App;

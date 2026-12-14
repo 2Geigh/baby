@@ -575,6 +575,55 @@ void switchToHighRes(Chip8 *chip8, SDL_Renderer **renderer,
   }
 
   clearScreen(chip8, DEBUG_PRINTING);
+
+  if (DEBUG_PRINTING) {
+    (void)printf("0x00FF: enable 128x64 graphics mode\n");
+  }
+}
+
+void scrollScreenDown(const Instruction *instruction, Chip8 *chip8,
+                      bool DEBUG_PRINTING) {
+  int N = (*instruction) & 0x000F;
+
+  _BitInt(128) newBufferRows[64] = {0};
+
+  for (int r = 0; r < (chip8->machine.screen.height_px - N); r++) {
+    newBufferRows[N + r] = chip8->emulation.displayBufferRows[r];
+  }
+
+  for (int r = 0; r < SCREEN_DIMENSIONS.High.height_px; r++) {
+    chip8->emulation.displayBufferRows[r] = newBufferRows[r];
+  }
+
+  chip8->emulation.screenRerenderDue = true;
+
+  if (DEBUG_PRINTING) {
+    (void)printf("0%04X: scroll screen down by %d pixels\n", *instruction, N);
+  }
+}
+
+void scrollScreenRight(Chip8 *chip8, bool DEBUG_PRINTING) {
+
+  for (int r = 0; r < SCREEN_DIMENSIONS.High.height_px; r++) {
+    chip8->emulation.displayBufferRows[r] >>= 4;
+  }
+
+  chip8->emulation.screenRerenderDue = true;
+
+  if (DEBUG_PRINTING) {
+    (void)printf("00FB: scroll screen right by 4 pixels\n");
+  }
+}
+
+void scrollScreenLeft(Chip8 *chip8, bool DEBUG_PRINTING) {
+
+  for (int r = 0; r < SCREEN_DIMENSIONS.High.height_px; r++) {
+    chip8->emulation.displayBufferRows[r] <<= 4;
+  }
+
+  if (DEBUG_PRINTING) {
+    (void)printf("00FC: scroll screen left by 4 pixels\n");
+  }
 }
 
 void switchToLowRes(Chip8 *chip8, SDL_Renderer **renderer,
@@ -589,6 +638,12 @@ void switchToLowRes(Chip8 *chip8, SDL_Renderer **renderer,
   }
 
   clearScreen(chip8, DEBUG_PRINTING);
+
+  chip8->emulation.screenRerenderDue = true;
+
+  if (DEBUG_PRINTING) {
+    (void)printf("0x00FF: enable 64x32 graphics mode\n");
+  }
 }
 
 bool DecodeAndExecute(const Instruction *instruction, Chip8 *chip8, int *key,
@@ -605,6 +660,13 @@ bool DecodeAndExecute(const Instruction *instruction, Chip8 *chip8, int *key,
     (void)returnFromSubroutine(chip8, DEBUG_PRINTING);
     return true;
 
+  case 0x00FB:
+    (void)scrollScreenRight(chip8, DEBUG_PRINTING);
+    return true;
+
+  case 0x00FC:
+    (void)scrollScreenLeft(chip8, DEBUG_PRINTING);
+
   case 0x00FF:
     (void)switchToHighRes(chip8, renderer, DEBUG_PRINTING);
     return true;
@@ -616,6 +678,9 @@ bool DecodeAndExecute(const Instruction *instruction, Chip8 *chip8, int *key,
 
   // First nibble
   switch (*instruction & 0xF000) {
+  case 0x0000:
+    (void)scrollScreenDown(instruction, chip8, DEBUG_PRINTING);
+    return true;
 
   case 0x1000:
     (void)jumpToAddressNNN(instruction, chip8, DEBUG_PRINTING);

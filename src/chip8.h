@@ -10,14 +10,14 @@
 #include <stdint.h>
 #include <time.h>
 
-typedef struct {
-  uint8_t height_px;
-  uint8_t width_px;
+const typedef struct {
+  const uint8_t height_px;
+  const uint8_t width_px;
 } dimensions_px;
 
-typedef struct {
-  dimensions_px High;
-  dimensions_px Low;
+const typedef struct {
+  const dimensions_px High;
+  const dimensions_px Low;
 } dimensionsOptions;
 
 extern const dimensionsOptions SCREEN_DIMENSIONS;

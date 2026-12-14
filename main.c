@@ -105,7 +105,7 @@ int main(int argc, char *argv[]) {
       (void)Panic(panic_message_buffer);
     }
 
-    DecrementTimers(&chip8, &previousTime_Timers, DEBUG_PRINTING);
+    DecrementTimers(&chip8, &previousTime_Timers, &stream, DEBUG_PRINTING);
 
     if (chip8.emulation.screenRerenderDue) {
       (void)RenderDisplayBuffer(&chip8, &renderer);

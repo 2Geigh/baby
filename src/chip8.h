@@ -4,6 +4,7 @@
 #ifndef CHIP8_H
 #define CHIP8_H
 
+#include <SDL3/SDL_audio.h>
 #include <SDL3/SDL_render.h>
 #include <SDL3/SDL_scancode.h>
 #include <stdint.h>
@@ -91,6 +92,6 @@ void InitializeInterpretter(Chip8 *chip8);
 void RenderDisplayBuffer(Chip8 *chip8, SDL_Renderer **renderer);
 
 void DecrementTimers(Chip8 *chip8, struct timespec *previousTime,
-                     bool DEBUG_PRINTING);
+                     SDL_AudioStream **audioStream, bool DEBUG_PRINTING);
 
 #endif

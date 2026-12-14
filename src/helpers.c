@@ -18,7 +18,7 @@ bool initializeAudio(SDL_AudioSpec *audioSpec, SDL_AudioStream **stream,
                      Chip8 *chip8) {
   audioSpec->channels = 1;
   audioSpec->format = SDL_AUDIO_F32;
-  audioSpec->freq = chip8->machine.audioSynthesizer.frequency_Hz;
+  audioSpec->freq = (int)chip8->machine.audioSynthesizer.sample_rate_Hz;
 
   *stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
                                       audioSpec, NULL, NULL);

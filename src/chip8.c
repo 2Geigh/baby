@@ -1,13 +1,12 @@
-#include "helpers.h"
-#include <SDL3/SDL_audio.h>
-#include <SDL3/SDL_stdinc.h>
-#include <bits/time.h>
 #define _POSIX_C_SOURCE                                                        \
   199309L // POSIX 1993.1b to get access to monotonic clock functions
 
 #include "chip8.h"
+#include "helpers.h"
+#include <SDL3/SDL_error.h>
 #include <SDL3/SDL_render.h>
 #include <SDL3/SDL_scancode.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <time.h>
@@ -79,8 +78,8 @@ bool LoadCartridge(char *filename, Chip8 *chip8, bool DEBUG_PRINTING) {
 }
 
 void InitializeInterpretter(Chip8 *chip8) {
-  (chip8->emulation.delay_timer) = 60;
-  (chip8->emulation.sound_timer) = 60;
+  (chip8->emulation.delay_timer) = 0;
+  (chip8->emulation.sound_timer) = 0;
   (chip8->emulation.stack_pointer) = &(chip8->emulation.stack[0]);
 
   (chip8->emulation.rom_start_index) = (uint16_t)0x200;
@@ -94,16 +93,31 @@ void InitializeInterpretter(Chip8 *chip8) {
   (chip8->machine.screen.off_color) = off_color;
   (chip8->machine.screen.on_color) = on_color;
 
-  (chip8->machine.clock_rate_Hz) = 700;
+  (chip8->machine.clock_rate_Hz) = 1e6;
 
-  chip8->machine.audioSynthesizer.sample_rate_Hz = chip8->machine.clock_rate_Hz;
-  chip8->machine.audioSynthesizer.frequency_Hz = 440; // ~A4
+  chip8->machine.audioSynthesizer.sample_rate_Hz = 48000.0f;
+  chip8->machine.audioSynthesizer.frequency_Hz = 880.0f; // ~A5
 
   chip8->emulation.screenRerenderDue = false;
 }
 
+bool playSound(SDL_AudioStream **audioStream, int sampleRate, float frequency,
+               float seconds) {
+
+  const int sampleCount = (int)(sampleRate * seconds);
+  float samples[sampleCount];
+
+  for (int i = 0; i < sampleCount; ++i) {
+    float t = (float)i / sampleRate;
+    samples[i] = sinf(2.0f * SDL_PI_F * frequency * t) * 0.2f;
+  }
+
+  return SDL_PutAudioStreamData(*audioStream, samples,
+                                sampleCount * (int)sizeof(float));
+}
+
 void DecrementTimers(Chip8 *chip8, struct timespec *previousTime,
-                     bool DEBUG_PRINTING) {
+                     SDL_AudioStream **audioStream, bool DEBUG_PRINTING) {
 
   struct timespec now;
   if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
@@ -132,14 +146,28 @@ void DecrementTimers(Chip8 *chip8, struct timespec *previousTime,
     return;
   }
 
-  if (chip8->emulation.delay_timer <= 0) {
-    chip8->emulation.delay_timer = 60;
+  if (chip8->emulation.sound_timer > 0) {
+    SDL_ResumeAudioStreamDevice(*audioStream);
+
+    if (!playSound(
+            audioStream, (int)chip8->machine.audioSynthesizer.sample_rate_Hz,
+            chip8->machine.audioSynthesizer.frequency_Hz, 1.0f / 60.0f)) {
+      Panic(SDL_GetError());
+    }
+  } else {
+    SDL_PauseAudioStreamDevice(*audioStream);
+  }
+
+  isReadyToDecrement = amount_to_decrement_s >= chip8->emulation.delay_timer;
+  if (isReadyToDecrement) {
+    chip8->emulation.delay_timer = 0;
   } else {
     chip8->emulation.delay_timer -= amount_to_decrement_s;
   }
 
-  if (chip8->emulation.sound_timer <= 0) {
-    chip8->emulation.sound_timer = 60;
+  isReadyToDecrement = amount_to_decrement_s >= chip8->emulation.sound_timer;
+  if (isReadyToDecrement) {
+    chip8->emulation.sound_timer = 0;
   } else {
     chip8->emulation.sound_timer -= amount_to_decrement_s;
   }

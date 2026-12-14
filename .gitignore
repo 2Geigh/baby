@@ -56,3 +56,4 @@ dkms.conf
 /dist/main.html
 /dist/main.js
 /dist/main.wasm
+/dist

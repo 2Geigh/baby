@@ -51,8 +51,8 @@ typedef struct hardware {
 } hardware;
 
 typedef struct software {
-  // 64 px wide / (8 pixels / 1 byte) * 32 rows = 256 bytes;
-  uint64_t *displayBufferRows;
+  // 128px wide / (8 pixels / 1 byte) * 64 rows = 256 bytes;
+  _BitInt(128) displayBufferRows[64];
 
   // each level stores the address that the CPU should return when finished with
   // a subroutine

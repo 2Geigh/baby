@@ -5,6 +5,9 @@
 #include "instructions.h"
 #include "chip8.h"
 #include "helpers.h"
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_log.h>
+#include <SDL3/SDL_render.h>
 #include <SDL3/SDL_scancode.h>
 #include <SDL3/SDL_timer.h>
 #include <SDL3/SDL_tray.h>
@@ -17,7 +20,7 @@
 #include <time.h>
 
 void clearScreen(Chip8 *chip8, bool DEBUG_PRINTING) {
-  for (int i = 0; i < 32; i++) {
+  for (int i = 0; i < chip8->machine.screen.height_px; i++) {
     chip8->emulation.displayBufferRows[i] = 0;
   }
   if (DEBUG_PRINTING) {
@@ -170,26 +173,27 @@ void drawSpriteAtXY(const Instruction *instruction, Chip8 *chip8,
       int screenY = (sprite.y + row) % chip8->machine.screen.height_px;
 
       bit = chip8->machine.screen.width_px - 1 - screenX;
-      uint64_t mask = UINT64_C(1) << bit;
 
-      uint64_t *displayRow = &chip8->emulation.displayBufferRows[screenY];
-      bool existingPixel = (*displayRow & mask) != 0;
+      typedef _BitInt(128) DisplayRow;
+      DisplayRow mask = (unsigned _BitInt(128))1 << bit;
+      DisplayRow *displayRow = &chip8->emulation.displayBufferRows[screenY];
+
+      bool pixelAlreadyDrawn = (*displayRow & mask) != 0;
 
       if (pixelToDraw) {
         *displayRow ^= mask;
       }
 
-      if (pixelToDraw && existingPixel) {
+      if (pixelToDraw && pixelAlreadyDrawn) {
         collision = true;
       }
 
-      // if (DEBUG_PRINTING) {
-      //   (void)printf("DXYN=%04X I=%03X Vx=%d Vy=%d row=%d sprite=%d "
+      // if (pixelToDraw && DEBUG_PRINTING) {
+      //   (void)printf("%04X I=%03X Vx=%d Vy=%d row=%d sprite=%d "
       //                "p=%d bit=%d screen=(%d,%d)\n",
       //                *instruction, chip8->emulation.I, sprite.x, sprite.y,
       //                row, (int)sprite.rowToDraw.data, pixel,
-      //                (int)(pixelToDraw >> bit), sprite.x + pixel,
-      //                sprite.y + row);
+      //                (int)(pixelToDraw), sprite.x + pixel, sprite.y + row);
       // }
     }
   }
@@ -553,14 +557,42 @@ void randomize_VX(const Instruction *instruction, Chip8 *chip8,
   chip8->emulation.V[X] = rand() * 255;
 
   if (DEBUG_PRINTING) {
-    (void)printf("0xCXNN: Set V[%d] to the result of a bitwise and operation "
-                 "on a random number (Typically: 0 to 255) and %d.)",
+    (void)printf("0xCXNN: Set V[%d] to the result of a bitwise-and operation "
+                 "on a random number (Typically: 0 to 255) and %d.)\n",
                  X, NN);
   }
 }
 
+void switchToHighRes(Chip8 *chip8, SDL_Renderer **renderer,
+                     bool DEBUG_PRINTING) {
+  chip8->machine.screen.height_px = SCREEN_DIMENSIONS.High.height_px;
+  chip8->machine.screen.width_px = SCREEN_DIMENSIONS.High.width_px;
+
+  if (!SDL_SetRenderLogicalPresentation(
+          *renderer, chip8->machine.screen.width_px,
+          chip8->machine.screen.height_px, SDL_LOGICAL_PRESENTATION_STRETCH)) {
+    Panic(SDL_GetError());
+  }
+
+  clearScreen(chip8, DEBUG_PRINTING);
+}
+
+void switchToLowRes(Chip8 *chip8, SDL_Renderer **renderer,
+                    bool DEBUG_PRINTING) {
+  chip8->machine.screen.height_px = SCREEN_DIMENSIONS.Low.height_px;
+  chip8->machine.screen.width_px = SCREEN_DIMENSIONS.Low.width_px;
+
+  if (!SDL_SetRenderLogicalPresentation(
+          *renderer, chip8->machine.screen.width_px,
+          chip8->machine.screen.height_px, SDL_LOGICAL_PRESENTATION_STRETCH)) {
+    Panic(SDL_GetError());
+  }
+
+  clearScreen(chip8, DEBUG_PRINTING);
+}
+
 bool DecodeAndExecute(const Instruction *instruction, Chip8 *chip8, int *key,
-                      const SDL_Scancode keymap[16],
+                      const SDL_Scancode keymap[16], SDL_Renderer **renderer,
                       const bool DEBUG_PRINTING) {
 
   switch (*instruction) {
@@ -571,6 +603,14 @@ bool DecodeAndExecute(const Instruction *instruction, Chip8 *chip8, int *key,
 
   case 0x00EE:
     (void)returnFromSubroutine(chip8, DEBUG_PRINTING);
+    return true;
+
+  case 0x00FF:
+    (void)switchToHighRes(chip8, renderer, DEBUG_PRINTING);
+    return true;
+
+  case 0x00FE:
+    (void)switchToLowRes(chip8, renderer, DEBUG_PRINTING);
     return true;
   }
 

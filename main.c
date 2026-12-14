@@ -97,7 +97,8 @@ int main(int argc, char *argv[]) {
       (void)printf("instruction: %04X\n", instruction);
     }
 
-    ok = DecodeAndExecute(&instruction, &chip8, &key, Keymap, DEBUG_PRINTING);
+    ok = DecodeAndExecute(&instruction, &chip8, &key, Keymap, &renderer,
+                          DEBUG_PRINTING);
     if (!ok) {
       (void)snprintf(panic_message_buffer, sizeof(panic_message_buffer),
                      "failed to decode and execute instruction %04X",

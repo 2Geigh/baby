@@ -54,7 +54,7 @@ void RenderDisplayBuffer(Chip8 *chip8, SDL_Renderer **renderer) {
           on ? chip8->machine.screen.on_color : chip8->machine.screen.off_color;
 
       SDL_SetRenderDrawColor(*renderer, drawColor.red, drawColor.green,
-                             drawColor.blue, 1);
+                             drawColor.blue, 255);
       SDL_RenderPoint(*renderer, pixel, row);
     }
   }

@@ -16,6 +16,7 @@
           emscripten
           gdb
           pkg-config
+          pnpm
           sdl3 # for native builds only
         ];
 

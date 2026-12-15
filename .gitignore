@@ -59,3 +59,7 @@ dkms.conf
 /dist
 /web/lib/main.mjs
 /web/lib/main.wasm
+/web/public/lib/main.mjs
+/web/public/lib/main.wasm
+/web/src/lib/main.mjs
+/web/src/lib/main.wasm

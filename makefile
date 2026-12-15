@@ -7,7 +7,7 @@ BUILD_DIR_DESKTOP = $(BUILD_DIR_BASE)/desktop
 BUILD_DIR_WASM = $(BUILD_DIR_BASE)/wasm
 BUILD_DIR_DEBUG = $(BUILD_DIR_DESKTOP)/debug
 
-WEB_OUTPUTS = ./web/lib $(BUILD_DIR_WASM)
+BUILD_DIRS_WEB = ./web/src/lib $(BUILD_DIR_WASM)
 
 .PHONY: all build desktop web debug test clean
 
@@ -21,16 +21,15 @@ desktop:
 	$(shell pkg-config --libs --cflags sdl3) -lm
 
 wasm:
-	mkdir -p $(BUILD_DIR_WASM)
+	mkdir -p $(BUILD_DIRS_WEB)
 	emcc $(COMPILER_FLAGS) \
 	-I./src $(SOURCES) \
 	-o $(BUILD_DIR_WASM)/main.mjs \
 	-sUSE_SDL=3 -sMODULARIZE -sEXPORT_ES6 -sEXPORT_NAME=baby_chip8_emulator -lm
+	cp $(BUILD_DIR_WASM)/main.mjs $(BUILD_DIR_WASM)/main.wasm ./web/src/lib/
 
 web:
-	mkdir -p $(WEB_OUTPUTS)
 	make wasm
-	cp $(BUILD_DIR_WASM)/main.mjs $(BUILD_DIR_WASM)/main.wasm ./web/lib/
 	pnpm --dir ./web build
 
 debug:

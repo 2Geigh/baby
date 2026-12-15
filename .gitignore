@@ -57,3 +57,5 @@ dkms.conf
 /dist/main.js
 /dist/main.wasm
 /dist
+/web/lib/main.mjs
+/web/lib/main.wasm

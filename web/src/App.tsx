@@ -3,24 +3,17 @@ import "./App.css";
 
 function App() {
   const [programsList, setProgramsList] = useState<string[]>([]);
-  const [gamesList, setGamesList] = useState<string[]>([
-    "Game 1",
-    "Game 2",
-    "Game 3",
-    "Game 4",
-    "Game 5",
-  ]);
-  const [testsList, setTestsList] = useState<string[]>([
-    "Test 1",
-    "Test 2",
-    "Test 3",
-    "Test 4",
-    "Test 5",
-  ]);
+  const [gamesList, setGamesList] = useState<string[]>([]);
+  const [testsList, setTestsList] = useState<string[]>([]);
 
   const [selectedProgramsType, setSelectedProgramsType] = useState<
     "tests" | "games"
   >("games");
+
+  useEffect(() => {
+    setGamesList(["Game 1", "Game 2", "Game 3", "Game 4", "Game 5"]);
+    setTestsList(["Test 1", "Test 2", "Test 3", "Test 4", "Test 5"]);
+  });
 
   useEffect(() => {
     if (selectedProgramsType === "tests") {
@@ -39,8 +32,11 @@ function App() {
   return (
     <main>
       <h1>
-        <a href="https://upload.wikimedia.org/wikipedia/commons/0/0c/Tortoiseshell_cat_photo.jpg">
-          'Baby'
+        <a
+          target="_blank"
+          href="https://upload.wikimedia.org/wikipedia/commons/0/0c/Tortoiseshell_cat_photo.jpg"
+        >
+          Baby!
         </a>{" "}
         CHIP-8 Emulator
       </h1>
@@ -50,8 +46,12 @@ function App() {
           onChange={(e) => {
             setSelectedProgramsType(e.currentTarget.programsType.value);
           }}
+          onSubmit={(e) => {
+            e.preventDefault();
+          }}
         >
           <h2>Select a program</h2>
+
           <div className="flex flex-row">
             <div>
               <input
@@ -73,12 +73,15 @@ function App() {
               <label htmlFor="tests">Tests</label>
             </div>
           </div>
+
           <select name="program" id="program">
             {ProgramsListOptions}
           </select>
+
           <input type="submit" value="Load Program" />
         </form>
       </section>
+
       <section
         id="emulatorDisplay"
         className="flex w-3xl h-2xl bg-black"

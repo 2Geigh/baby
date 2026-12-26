@@ -13,7 +13,7 @@ function App() {
   useEffect(() => {
     setGamesList(["Game 1", "Game 2", "Game 3", "Game 4", "Game 5"]);
     setTestsList(["Test 1", "Test 2", "Test 3", "Test 4", "Test 5"]);
-  });
+  }, []);
 
   useEffect(() => {
     if (selectedProgramsType === "tests") {

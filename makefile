@@ -23,10 +23,13 @@ desktop:
 wasm:
 	mkdir -p $(BUILD_DIRS_WEB)
 	emcc $(COMPILER_FLAGS) \
-	-I./src $(SOURCES) \
-	-o $(BUILD_DIR_WASM)/main.mjs \
-	-sUSE_SDL=3 -sMODULARIZE -sEXPORT_ES6 -sEXPORT_NAME=baby_chip8_emulator -lm
-	cp $(BUILD_DIR_WASM)/main.mjs $(BUILD_DIR_WASM)/main.wasm ./web/src/lib/
+		-I./src $(SOURCES) \
+		-o $(BUILD_DIR_WASM)/main.mjs \
+		-sUSE_SDL=3 -sMODULARIZE -sEXPORT_ES6 \
+		-sEXPORT_NAME=baby_chip8_emulator \
+		-sEXPORTED_RUNTIME_METHODS=FS,callMain -lm
+	cp $(BUILD_DIR_WASM)/main.mjs ./web/src/lib/
+	cp $(BUILD_DIR_WASM)/main.wasm ./web/public/lib/
 
 web:
 	make wasm

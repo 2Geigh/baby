@@ -7,7 +7,7 @@ BUILD_DIR_DESKTOP = $(BUILD_DIR_BASE)/desktop
 BUILD_DIR_WASM = $(BUILD_DIR_BASE)/wasm
 BUILD_DIR_DEBUG = $(BUILD_DIR_DESKTOP)/debug
 
-BUILD_DIRS_WEB = ./web/src/lib $(BUILD_DIR_WASM)
+BUILD_DIRS_WEB = ./web/src/lib ./web/public/lib $(BUILD_DIR_WASM)
 
 .PHONY: all build desktop web debug test clean
 
@@ -23,11 +23,9 @@ desktop:
 wasm:
 	mkdir -p $(BUILD_DIRS_WEB)
 	emcc $(COMPILER_FLAGS) \
-		-I./src $(SOURCES) \
-		-o $(BUILD_DIR_WASM)/main.mjs \
-		-sUSE_SDL=3 -sMODULARIZE -sEXPORT_ES6 \
-		-sEXPORT_NAME=baby_chip8_emulator \
-		-sEXPORTED_RUNTIME_METHODS=FS,callMain -lm
+	-I./src $(SOURCES) \
+	-o $(BUILD_DIR_WASM)/main.mjs \
+	-sUSE_SDL=3 -sMODULARIZE -sEXPORT_ES6 -sEXPORT_NAME=baby_chip8_emulator -sEXPORTED_RUNTIME_METHODS=FS,callMain -lm
 	cp $(BUILD_DIR_WASM)/main.mjs ./web/src/lib/
 	cp $(BUILD_DIR_WASM)/main.wasm ./web/public/lib/
 

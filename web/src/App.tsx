@@ -40,6 +40,15 @@ function App() {
 
       if (cancelled) return;
       moduleRef.current = module;
+
+      const response = await fetch(programs[0].rom);
+      if (!response.ok) {
+        throw new Error(`Could not load ROM: ${programs[0].rom}`);
+      }
+
+      const rom = new Uint8Array(await response.arrayBuffer());
+      module.FS.writeFile("/program.ch8", rom);
+      module.callMain(["/program.ch8"]);
     }
 
     initialize().catch(console.error);
@@ -145,7 +154,7 @@ function App() {
       </section>
 
       <section id="emulatorDisplay" className="flex w-3xl h-2xl bg-black">
-        <canvas ref={canvasRef}></canvas>
+        <canvas id="canvas" ref={canvasRef}></canvas>
       </section>
     </main>
   );

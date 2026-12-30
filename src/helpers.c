@@ -3,6 +3,7 @@
 
 #include "chip8.h"
 #include <SDL3/SDL_audio.h>
+#include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_log.h>
 #include <SDL3/SDL_render.h>
@@ -39,12 +40,15 @@ bool initializeGraphics(SDL_Window **window, Chip8 *chip8,
   *window = SDL_CreateWindow(
       title, chip8->machine.screen.width_px * scale_multiplier,
       chip8->machine.screen.height_px * scale_multiplier, SDL_WINDOW_RESIZABLE);
-  if (window == NULL) {
+  if (*window == NULL) {
     return false;
   }
 
   *renderer = SDL_CreateRenderer(*window, NULL);
   if (renderer == NULL) {
+    return false;
+  }
+  if (*renderer == NULL) {
     return false;
   }
 
@@ -74,6 +78,12 @@ bool Initialize_SDL_context(char *title, char *version, char *identifier,
   if (!SDL_SetAppMetadata(title, version, identifier)) {
     return false;
   }
+
+#ifdef __EMSCRIPTEN__
+  if (!SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR, "#canvas")) {
+    SDL_Log("Could not set canvas selector: %s", SDL_GetError());
+  }
+#endif
 
   if (!SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
     return false;

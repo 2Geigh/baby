@@ -23,15 +23,92 @@
 #include <sys/types.h>
 #include <time.h>
 
+#if __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 #if CHAR_BIT != 8
 #error "This program requires 8-bit bytes"
 #endif
 
 #define DEBUG_PRINTING true
 
-int main(int argc, char *argv[]) {
+static bool isRunning = true;
+
+static void mainloop(Chip8 *chip8, struct timespec *previousTime_PC,
+                     struct timespec *previousTime_Timers,
+                     SDL_Renderer *renderer, SDL_AudioStream **stream) {
+  if (!isRunning) {
+#ifdef __EMSCRIPTEN__
+    emscripten_cancel_main_loop(); /* this should "kill" the app. */
+#else
+    exit(0);
+#endif
+  }
+
+  int key = 0;
+  // This nested while loop is non-blocking
+  SDL_Event event;
+  while (SDL_PollEvent(&event)) {
+    switch (event.type) {
+    case SDL_EVENT_QUIT:
+      isRunning = false;
+      break;
+    case SDL_EVENT_KEY_DOWN:
+      key = event.key.scancode;
+    }
+  }
+
+  if (DEBUG_PRINTING) {
+    (void)printf("\n");
+    (void)printf("program counter: %d\n", chip8->emulation.program_counter);
+  }
+
+  // if (!UpdateAudioStream(&audioFrequency_Hz, &stream, &chip8)) {
+  Instruction instruction = Fetch(chip8, previousTime_PC);
+  if (DEBUG_PRINTING) {
+    (void)printf("instruction: %04X\n", instruction);
+  }
 
   char panic_message_buffer[256];
+
+  bool ok = DecodeAndExecute(&instruction, chip8, &key, Keymap, &renderer,
+                             DEBUG_PRINTING);
+  if (!ok) {
+    (void)snprintf(panic_message_buffer, sizeof(panic_message_buffer),
+                   "failed to decode and execute instruction %04X",
+                   instruction);
+    (void)Panic(panic_message_buffer);
+  }
+
+  DecrementTimers(chip8, previousTime_Timers, stream, DEBUG_PRINTING);
+
+  if (chip8->emulation.screenRerenderDue) {
+    (void)RenderDisplayBuffer(chip8, &renderer);
+    (void)SDL_RenderPresent(renderer);
+    chip8->emulation.screenRerenderDue = false;
+  }
+}
+
+typedef struct {
+  Chip8 *chip8;
+  struct timespec *previousTime_PC;
+  struct timespec *previousTime_Timers;
+  SDL_Renderer *renderer;
+  SDL_AudioStream **stream;
+} MainLoopContext;
+
+static void mainloop_callback(void *arg) {
+  MainLoopContext *ctx = arg;
+
+  mainloop(ctx->chip8, ctx->previousTime_PC, ctx->previousTime_Timers,
+           ctx->renderer, ctx->stream);
+}
+
+int main(int argc, char *argv[]) {
+
+  static char panic_message_buffer[256];
+  MainLoopContext loop_ctx;
 
   if (argc != 2) {
     (void)snprintf(
@@ -70,50 +147,16 @@ int main(int argc, char *argv[]) {
   struct timespec previousTime_PC = startTime;
   struct timespec previousTime_Timers = startTime;
 
-  bool isRunning = true;
+#ifdef __EMSCRIPTEN__
+  loop_ctx = (MainLoopContext){&chip8, &previousTime_PC, &previousTime_Timers,
+                               renderer, &stream};
+
+  emscripten_set_main_loop_arg(mainloop_callback, &loop_ctx, 0, 1);
+#else
   while (isRunning) {
-
-    int key = 0;
-    // This nested while loop is non-blocking
-    SDL_Event event;
-    while (SDL_PollEvent(&event)) {
-      switch (event.type) {
-      case SDL_EVENT_QUIT:
-        isRunning = false;
-        break;
-      case SDL_EVENT_KEY_DOWN:
-        key = event.key.scancode;
-      }
-    }
-
-    if (DEBUG_PRINTING) {
-      (void)printf("\n");
-      (void)printf("program counter: %d\n", chip8.emulation.program_counter);
-    }
-
-    // if (!UpdateAudioStream(&audioFrequency_Hz, &stream, &chip8)) {
-    Instruction instruction = Fetch(&chip8, &previousTime_PC);
-    if (DEBUG_PRINTING) {
-      (void)printf("instruction: %04X\n", instruction);
-    }
-
-    ok = DecodeAndExecute(&instruction, &chip8, &key, Keymap, &renderer,
-                          DEBUG_PRINTING);
-    if (!ok) {
-      (void)snprintf(panic_message_buffer, sizeof(panic_message_buffer),
-                     "failed to decode and execute instruction %04X",
-                     instruction);
-      (void)Panic(panic_message_buffer);
-    }
-
-    DecrementTimers(&chip8, &previousTime_Timers, &stream, DEBUG_PRINTING);
-
-    if (chip8.emulation.screenRerenderDue) {
-      (void)RenderDisplayBuffer(&chip8, &renderer);
-      (void)SDL_RenderPresent(renderer);
-      chip8.emulation.screenRerenderDue = false;
-    }
+    mainloop(&chip8, &previousTime_PC, &previousTime_Timers, renderer, &stream);
   }
+#endif
 
   (void)SDL_DestroyAudioStream(stream);
   (void)SDL_Quit();

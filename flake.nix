@@ -27,6 +27,7 @@
           pkgs.pkg-config
           pkgs.pnpm
           pkgs.sdl3
+          pkgs.typescript_5
         ];
 
         shellHook = ''

@@ -105,6 +105,12 @@ static void mainloop_callback(void *arg) {
            ctx->renderer, ctx->stream);
 }
 
+void destroy(SDL_Renderer *renderer, SDL_AudioStream *stream) {
+  (void)SDL_DestroyRenderer(renderer);
+  (void)SDL_DestroyAudioStream(stream);
+  (void)SDL_Quit();
+}
+
 int main(int argc, char *argv[]) {
 
   static char panic_message_buffer[256];
@@ -158,7 +164,6 @@ int main(int argc, char *argv[]) {
   }
 #endif
 
-  (void)SDL_DestroyAudioStream(stream);
-  (void)SDL_Quit();
+  destroy(renderer, stream);
   return 0;
 }

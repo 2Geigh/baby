@@ -7,7 +7,7 @@ BUILD_DIR_DESKTOP = $(BUILD_DIR_BASE)/desktop
 BUILD_DIR_WASM = $(BUILD_DIR_BASE)/wasm
 BUILD_DIR_DEBUG = $(BUILD_DIR_DESKTOP)/debug
 
-BUILD_DIRS_WEB = ./web/src/lib ./web/public/lib $(BUILD_DIR_WASM)
+BUILD_DIR_WEB = ./web/public/lib $(BUILD_DIR_WASM)
 
 .PHONY: all build desktop web debug test clean
 
@@ -21,13 +21,23 @@ desktop:
 	$(shell pkg-config --libs --cflags sdl3) -lm
 
 wasm:
-	mkdir -p $(BUILD_DIRS_WEB)
+	mkdir -p $(BUILD_DIR_WEB)
+	# MODULARIZE: wraps the JavaScript output in a factory function, permitting multi-instantiation
+	# lm: links the math library, in this case for the trig functions needed for audio synthesis
 	emcc $(COMPILER_FLAGS) \
-	-I./src $(SOURCES) \
-	-o $(BUILD_DIR_WASM)/main.mjs \
-	-sUSE_SDL=3 -sMODULARIZE -sEXPORT_ES6 -sEXPORT_NAME=baby_chip8_emulator -sEXPORTED_RUNTIME_METHODS=FS,callMain -lm
-	cp $(BUILD_DIR_WASM)/main.mjs ./web/src/lib/
-	cp $(BUILD_DIR_WASM)/main.wasm ./web/public/lib/
+		-I./src $(SOURCES) \
+		-s WASM=1 \
+		-s EXPORT_ES6 \
+		-s MODULARIZE \
+		-s USE_SDL=3 \
+		-s EXPORT_NAME=baby_chip8_emulator \
+		-s EXPORTED_RUNTIME_METHODS=FS,callMain \
+		-lm \
+		--emit-tsd baby.d.ts \
+		-o $(BUILD_DIR_WASM)/baby.js
+	cp $(BUILD_DIR_WASM)/baby.js ./web/public/lib/
+	cp $(BUILD_DIR_WASM)/baby.d.ts ./web/public/lib/
+	cp $(BUILD_DIR_WASM)/baby.wasm ./web/public/lib/
 
 web:
 	make wasm

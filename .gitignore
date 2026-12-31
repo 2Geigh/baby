@@ -63,3 +63,6 @@ dkms.conf
 /web/public/lib/main.wasm
 /web/src/lib/main.mjs
 /web/src/lib/main.wasm
+/web/public/lib/baby.wasm
+/web/public/lib/baby.js
+/web/public/lib/baby.d.ts
